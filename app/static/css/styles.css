@@ -111,6 +111,34 @@ input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .topbar-links a { color: var(--text-dim); font-size: .92rem; }
 .topbar-links a:hover { color: var(--text); text-decoration: none; }
 
+select {
+  width: 100%; padding: .6rem .75rem;
+  background: var(--navy-900);
+  border: 1px solid var(--line); border-radius: 8px;
+  color: var(--text); font-size: .95rem;
+}
+select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Filter bar */
+.filters { flex-wrap: wrap; }
+.filters input, .filters select { width: auto; }
+.filter-grow { min-width: 220px; flex: 1; }
+
+/* Tables */
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table th.num { text-align: right; }
+
+/* Badges */
+.badge {
+  display: inline-block; padding: .18rem .55rem; border-radius: 999px;
+  font-size: .75rem; font-weight: 600; letter-spacing: .02em;
+}
+.badge-ok { background: rgba(63, 189, 122, .15); color: #6fe0a4; }
+.badge-warn { background: rgba(255, 193, 69, .15); color: #ffd166; }
+.badge-danger { background: rgba(255, 107, 107, .15); color: var(--danger); }
+
+.form-card { max-width: 560px; }
+
 /* Tables */
 .table { width: 100%; border-collapse: collapse; }
 .table th {

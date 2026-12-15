@@ -23,4 +23,4 @@ class Category(Base):
     )
 
     business = relationship("Business")
-    # products relationship arrives with the Product model in the next step.
+    products = relationship("Product", back_populates="category")

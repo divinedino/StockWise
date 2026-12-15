@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Edit product{% endblock %}
+{% block content %}
+<section class="card form-card">
+  <h1>Edit product</h1>
+  <form method="post" action="/products/{{ product.id }}/edit" class="stack">
+    <label>Name
+      <input type="text" name="name" value="{{ product.name }}" minlength="2" maxlength="255" required autofocus>
+    </label>
+    <label>SKU <span class="muted">(optional)</span>
+      <input type="text" name="sku" value="{{ product.sku or '' }}" maxlength="50">
+    </label>
+    <label>Description <span class="muted">(optional)</span>
+      <input type="text" name="description" value="{{ product.description or '' }}" maxlength="500">
+    </label>
+    <label>Category
+      <select name="category_id">
+        <option value="">Uncategorised</option>
+        {% for category in categories %}
+        <option value="{{ category.id }}" {% if product.category_id == category.id %}selected{% endif %}>{{ category.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Unit price ({{ business.currency }})
+      <input type="number" name="unit_price" value="{{ '%.2f' % product.unit_price }}" step="0.01" min="0.01" required>
+    </label>
+    <label>Quantity in stock
+      <input type="number" name="quantity_in_stock" value="{{ product.quantity_in_stock }}" min="0" required>
+    </label>
+    <label>Low-stock alert level
+      <input type="number" name="low_stock_threshold" value="{{ product.low_stock_threshold }}" min="0" required>
+    </label>
+    <div class="row gap">
+      <button type="submit" class="btn btn-primary">Save changes</button>
+      <a class="btn btn-ghost" href="/products">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

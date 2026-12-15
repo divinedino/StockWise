@@ -76,10 +76,25 @@ def delete_category(db: Session, business_id: int, category_id: int) -> None:
     category = _get_scoped(db, business_id, category_id)
     if category is None:
         raise CategoryError("Category not found.")
-    # When products arrive, this guard will block deleting a category in use
-    # instead of orphaning or silently reassigning products.
+    if _products_in_use(db, category_id):
+        raise CategoryError("This category still has products. Move or reassign them first.")
     db.delete(category)
     db.commit()
+
+
+def _products_in_use(db: Session, category_id: int) -> bool:
+    from sqlalchemy import func
+
+    from ..models.product import Product
+
+    return (
+        db.scalar(
+            select(func.count())
+            .select_from(Product)
+            .where(Product.category_id == category_id)
+        )
+        or 0
+    ) > 0
 
 
 def _name_taken(
