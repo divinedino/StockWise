@@ -1,0 +1,30 @@
+"""Public and dashboard pages."""
+
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import RedirectResponse
+from sqlalchemy.orm import Session
+
+from ..database import get_db
+from ..deps import get_current_user, resolve_active_business
+from ..templating import render
+
+router = APIRouter()
+
+
+@router.get("/")
+async def index(request: Request, user=Depends(get_current_user)):
+    if user is not None:
+        return RedirectResponse("/dashboard", status_code=303)
+    return render(request, "index.html")
+
+
+@router.get("/dashboard")
+async def dashboard(
+    request: Request,
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if user is None:
+        return RedirectResponse("/login", status_code=303)
+    business = resolve_active_business(db, user)
+    return render(request, "dashboard.html", user=user, business=business)

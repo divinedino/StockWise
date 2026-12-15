@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Create your account{% endblock %}
+{% block content %}
+<section class="auth-card card">
+  <h1>Create your business account</h1>
+  <form method="post" action="/register" class="stack">
+    <label>Your name
+      <input type="text" name="full_name" value="{{ form.full_name if form else '' }}" required autofocus>
+    </label>
+    <label>Email
+      <input type="email" name="email" value="{{ form.email if form else '' }}" required>
+    </label>
+    <label>Business name
+      <input type="text" name="business_name" value="{{ form.business_name if form else '' }}" required>
+    </label>
+    <label>Password
+      <input type="password" name="password" minlength="8" required>
+    </label>
+    <label>Confirm password
+      <input type="password" name="password_confirm" minlength="8" required>
+    </label>
+    <button type="submit" class="btn btn-primary btn-block">Create account</button>
+  </form>
+  <p class="muted">Already registered? <a href="/login">Sign in</a>.</p>
+</section>
+{% endblock %}

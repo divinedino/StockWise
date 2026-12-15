@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Welcome{% endblock %}
+{% block content %}
+<section class="hero card">
+  <h1>Run your stock like you mean it.</h1>
+  <p class="lead">
+    {{ app_name }} keeps your products, sales and stock levels in one place, and
+    tells you what to restock before you run out.
+  </p>
+  <div class="row gap">
+    <a class="btn btn-primary" href="/register">Create your business account</a>
+    <a class="btn btn-ghost" href="/login">Sign in</a>
+  </div>
+</section>
+<section class="grid grid-3">
+  <div class="card"><h3>Track inventory</h3><p>Products, categories and live stock quantities.</p></div>
+  <div class="card"><h3>Record sales</h3><p>Sales update stock automatically, safely and atomically.</p></div>
+  <div class="card"><h3>See what sells</h3><p>Reports and charts built for everyday decisions.</p></div>
+</section>
+{% endblock %}

@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Virtual environments
+venv/
+.venv/
+
+# Databases (local dev only)
+*.db
+*.sqlite3
+
+# Environment / secrets
+.env
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
