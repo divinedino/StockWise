@@ -8,6 +8,7 @@ Phase 1 (Foundation): project scaffolding, database core, and authentication.
 - Backend: Python, FastAPI, SQLAlchemy
 - Frontend: Jinja2 templates, HTML, CSS, JavaScript
 - Database: SQLite during development, PostgreSQL for production
+- Visualisation: Plotly (vendored plotly.min.js served from /static)
 - Testing: Pytest
 
 ## Project layout
@@ -20,10 +21,10 @@ app/
   security.py      Password hashing (bcrypt)
   deps.py          Shared FastAPI dependencies (current user, db session)
   templating.py    Jinja2 environment and render helper
-  models/          SQLAlchemy models (user, business, membership)
+  models/          SQLAlchemy models (user, business, membership, category, product, sale, movement)
   schemas/         Pydantic validation schemas
-  services/        Business logic (auth_service)
-  routes/          FastAPI routers (auth, pages)
+  services/        Business logic (auth, category, product, sale, movement, report)
+  routes/          FastAPI routers (auth, categories, products, sales, movements, reports, pages)
   templates/       Jinja2 HTML templates
   static/          CSS / JS assets
 tests/             Pytest suite
