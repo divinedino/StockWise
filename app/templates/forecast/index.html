@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Forecast{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Demand forecast</h1>
+    <p class="muted">
+      Projected units per product over the next {{ horizon }} days, based on {{ business.name }}'s own sales history.
+      Order suggestions are the shortfall between stock and projected demand.
+    </p>
+  </div>
+</header>
+
+{% if attention %}
+<section class="card">
+  <h2>Order soon</h2>
+  <table class="table">
+    <thead><tr><th>Product</th><th class="num">Stock</th><th class="num">Projected demand</th><th class="num">Suggested reorder</th></tr></thead>
+    <tbody>
+      {% for row in attention %}
+      <tr>
+        <td><a href="/products/{{ row.product.id }}/edit">{{ row.product.name }}</a></td>
+        <td class="num"><span class="badge badge-warn">{{ row.stock }}</span></td>
+        <td class="num">{{ row.projected }}</td>
+        <td class="num"><span class="badge badge-ok">+{{ row.reorder }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>All products</h2>
+  {% if rows %}
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Product</th><th class="num">Stock</th><th class="num">Projected demand</th>
+        <th class="num">Days of cover</th><th class="num">Suggested reorder</th><th>Basis</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>{{ row.product.name }}</td>
+        <td class="num">{{ row.stock }}</td>
+        <td class="num">{{ row.projected }}</td>
+        <td class="num">{% if row.cover_days is none %}—{% else %}{{ '%.1f' % row.cover_days }}{% endif %}</td>
+        <td class="num">{{ row.reorder if row.reorder else '—' }}</td>
+        <td class="muted">{{ row.method }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">Add products and record sales; forecasts need at least one sale to work from.</p>
+  {% endif %}
+</section>
+{% endblock %}

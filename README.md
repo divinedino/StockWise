@@ -9,6 +9,7 @@ Phase 1 (Foundation): project scaffolding, database core, and authentication.
 - Frontend: Jinja2 templates, HTML, CSS, JavaScript
 - Database: SQLite during development, PostgreSQL for production
 - Visualisation: Plotly (vendored plotly.min.js served from /static)
+- Forecasting: scikit-learn linear regression over daily demand history
 - Testing: Pytest
 
 ## Project layout
@@ -23,8 +24,9 @@ app/
   templating.py    Jinja2 environment and render helper
   models/          SQLAlchemy models (user, business, membership, category, product, sale, movement)
   schemas/         Pydantic validation schemas
-  services/        Business logic (auth, category, product, sale, movement, report)
-  routes/          FastAPI routers (auth, categories, products, sales, movements, reports, pages)
+  ml/              Pure forecasting functions (demand projection, reorder sizing)
+  services/        Business logic (auth, category, product, sale, movement, report, forecast)
+  routes/          FastAPI routers (auth, categories, products, sales, movements, reports, forecast, pages)
   templates/       Jinja2 HTML templates
   static/          CSS / JS assets
 tests/             Pytest suite
