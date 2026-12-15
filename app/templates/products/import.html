@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Import products{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Import products</h1>
+    <p class="muted">Bulk-load products for {{ business.name }} from a CSV file (up to {{ max_rows }} rows).</p>
+  </div>
+</header>
+
+<section class="card form-card">
+  <h2>How it works</h2>
+  <p class="muted">
+    The file needs these columns; anything extra is ignored:
+    <code>{{ columns | join(', ') }}</code>.
+    Category names must already exist here (blank leaves a product uncategorised).
+    Rows with invalid prices, quantities or duplicate SKUs are reported and skipped;
+    the rest are imported and logged as initial stock movements.
+  </p>
+  <div class="row gap wrap">
+    <a class="btn btn-ghost btn-sm" href="/products/import/template">Download template</a>
+    <a class="btn btn-ghost btn-sm" href="/products/export">Export current products</a>
+    <a class="btn btn-ghost btn-sm" href="/products">Back to products</a>
+  </div>
+</section>
+
+<section class="card form-card">
+  <h2>Upload CSV</h2>
+  <form method="post" action="/products/import" enctype="multipart/form-data" class="stack">
+    <label>CSV file
+      <input type="file" name="file" accept=".csv,text/csv" required>
+    </label>
+    <button type="submit" class="btn btn-primary">Import products</button>
+  </form>
+</section>
+{% endblock %}
