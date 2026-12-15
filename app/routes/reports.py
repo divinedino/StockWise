@@ -20,7 +20,7 @@ async def reports_page(
 ):
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    business = resolve_active_business(db, user)
+    business = resolve_active_business(db, user, request.session.get("business_id"))
 
     return render(
         request,

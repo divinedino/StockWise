@@ -36,7 +36,7 @@ async def list_page(
 ):
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    business = resolve_active_business(db, user)
+    business = resolve_active_business(db, user, request.session.get("business_id"))
     return render(
         request,
         "sales/list.html",
@@ -54,7 +54,7 @@ async def record_page(
 ):
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    business = resolve_active_business(db, user)
+    business = resolve_active_business(db, user, request.session.get("business_id"))
     return render(
         request,
         "sales/new.html",
@@ -72,7 +72,7 @@ async def record(
 ):
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    business = resolve_active_business(db, user)
+    business = resolve_active_business(db, user, request.session.get("business_id"))
 
     # Repeated form fields (one product_id/quantity pair per line) are read
     # straight from the form body; list-typed Form parameters proved fragile
@@ -105,7 +105,7 @@ async def detail_page(
 ):
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    business = resolve_active_business(db, user)
+    business = resolve_active_business(db, user, request.session.get("business_id"))
 
     sale = sale_service.get_sale(db, business.id, sale_id)
     if sale is None:

@@ -54,7 +54,7 @@ async def list_page(
 ):
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    business = resolve_active_business(db, user)
+    business = resolve_active_business(db, user, request.session.get("business_id"))
 
     category_filter = _parse_product_id(category)
     products = product_service.list_products(
@@ -87,7 +87,7 @@ async def create(
 ):
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    business = resolve_active_business(db, user)
+    business = resolve_active_business(db, user, request.session.get("business_id"))
 
     data = _parse_form(
         name, sku, description, category_id, unit_price, quantity_in_stock, low_stock_threshold
@@ -125,7 +125,7 @@ async def edit_page(
 ):
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    business = resolve_active_business(db, user)
+    business = resolve_active_business(db, user, request.session.get("business_id"))
 
     product = product_service.get_product(db, business.id, product_id)
     if product is None:
@@ -157,7 +157,7 @@ async def update(
 ):
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    business = resolve_active_business(db, user)
+    business = resolve_active_business(db, user, request.session.get("business_id"))
 
     data = _parse_form(
         name, sku, description, category_id, unit_price, quantity_in_stock, low_stock_threshold
@@ -197,7 +197,7 @@ async def restock(
 ):
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    business = resolve_active_business(db, user)
+    business = resolve_active_business(db, user, request.session.get("business_id"))
 
     try:
         added = int(quantity)
@@ -222,7 +222,7 @@ async def delete(
 ):
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    business = resolve_active_business(db, user)
+    business = resolve_active_business(db, user, request.session.get("business_id"))
 
     try:
         product_service.delete_product(db, business.id, product_id)

@@ -21,7 +21,7 @@ async def list_page(
 ):
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    business = resolve_active_business(db, user)
+    business = resolve_active_business(db, user, request.session.get("business_id"))
 
     try:
         product_id = int(product) if product not in ("", "0") else None

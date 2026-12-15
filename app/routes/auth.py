@@ -5,6 +5,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from ..database import get_db
+from ..models.membership import Membership
 from ..schemas.auth import LoginData, RegisterData
 from ..services.auth_service import AuthError, authenticate, register_user
 from ..templating import render
@@ -80,6 +81,20 @@ async def login(
         return render(request, "auth/login.html", form={"email": email})
 
     request.session["user_id"] = user.id
+
+    memberships = (
+        db.query(Membership).filter(Membership.user_id == user.id).all()
+    )
+    if not memberships:
+        request.session.clear()
+        _flash(request, "This account has no business access yet.")
+        return render(request, "auth/login.html", form={"email": email})
+    memberships.sort(key=lambda m: m.id)
+    # The newest membership wins: an account invited into a shared business
+    # after its own signup opens in that business, not the signup one.
+    active = memberships[-1]
+    request.session["business_id"] = active.business_id
+    request.session["role"] = active.role
     return RedirectResponse("/dashboard", status_code=303)
 
 

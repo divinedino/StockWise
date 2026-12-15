@@ -20,7 +20,7 @@ async def forecast_page(
 ):
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    business = resolve_active_business(db, user)
+    business = resolve_active_business(db, user, request.session.get("business_id"))
 
     rows = forecast_service.recommendations(db, business.id)
     return render(

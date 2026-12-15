@@ -25,8 +25,8 @@ app/
   models/          SQLAlchemy models (user, business, membership, category, product, sale, movement)
   schemas/         Pydantic validation schemas
   ml/              Pure forecasting functions (demand projection, reorder sizing)
-  services/        Business logic (auth, category, product, sale, movement, report, forecast)
-  routes/          FastAPI routers (auth, categories, products, sales, movements, reports, forecast, pages)
+  services/        Business logic (auth, category, product, sale, movement, report, forecast, membership)
+  routes/          FastAPI routers (auth, categories, products, sales, movements, reports, forecast, members, pages)
   templates/       Jinja2 HTML templates
   static/          CSS / JS assets
 app/  (application package; app.migrate is the Alembic CLI wrapper)

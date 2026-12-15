@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Team{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Team</h1>
+    <p class="muted">People who can work in {{ business.name }}. Owners manage the team; staff run daily inventory work.</p>
+  </div>
+</header>
+
+{% if is_owner %}
+<section class="card form-card">
+  <h2>Add a member</h2>
+  <form method="post" action="/members/add" class="stack">
+    <label>Email of an existing account
+      <input type="email" name="email" required placeholder="they@example.com">
+    </label>
+    <label>Role
+      <select name="role">
+        <option value="staff" selected>Staff</option>
+        <option value="owner">Owner</option>
+      </select>
+    </label>
+    <button type="submit" class="btn btn-primary">Add member</button>
+  </form>
+  <p class="muted">The person signs up once with this email, then you add them here.</p>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Members</h2>
+  <table class="table">
+    <thead><tr><th>Name</th><th>Email</th><th>Role</th>{% if is_owner %}<th class="cell-actions">Actions</th>{% endif %}</tr></thead>
+    <tbody>
+      {% for membership, member in members %}
+      <tr>
+        <td>{{ member.full_name }}</td>
+        <td class="muted">{{ member.email }}</td>
+        <td>
+          {% if membership.role == 'owner' %}<span class="badge badge-ok">Owner</span>
+          {% else %}<span class="badge badge-warn">Staff</span>{% endif %}
+        </td>
+        {% if is_owner %}
+        <td class="cell-actions">
+          <form method="post" action="/members/{{ membership.id }}/remove" class="inline-form"
+                onsubmit="return confirm('Remove this member?');">
+            <button type="submit" class="btn btn-ghost btn-sm btn-danger">Remove</button>
+          </form>
+        </td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

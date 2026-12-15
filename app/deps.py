@@ -19,21 +19,28 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> Optiona
     return db.get(User, user_id)
 
 
-def resolve_active_business(db: Session, user: User) -> Business:
-    """Resolve the business the user currently works in.
+def resolve_active_business(
+    db: Session, user: User, session_business_id: int | None = None
+) -> Business:
+    """The business the user currently works in.
+
+    Preference order: the business chosen at login when the user still holds a
+    membership for it, then an owner membership, then any membership. This is
+    what lets staff land inside the business they were added to rather than the
+    business their own signup created.
 
     A plain function, not a dependency, so page routes can check authentication
     and redirect to /login before any tenant lookup happens.
-
-    Phase 1 keeps a single owner business per registration. A later phase will
-    turn this into an explicit selection backed by the membership table, which
-    is why it already resolves through memberships rather than a direct link.
     """
-    membership = (
-        db.query(Membership)
-        .filter(Membership.user_id == user.id, Membership.role == "owner")
-        .first()
-    )
-    if membership is None:
+    memberships = db.query(Membership).filter(Membership.user_id == user.id).all()
+    if not memberships:
         raise HTTPException(status_code=403, detail="No business linked to this account")
-    return db.get(Business, membership.business_id)
+
+    chosen = next(
+        (m for m in memberships if session_business_id is not None and m.business_id == session_business_id),
+        None,
+    )
+    if chosen is None:
+        memberships.sort(key=lambda m: (m.role != "owner", m.id))
+        chosen = memberships[0]
+    return db.get(Business, chosen.business_id)

@@ -33,7 +33,7 @@ async def list_page(
 ):
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    business = resolve_active_business(db, user)
+    business = resolve_active_business(db, user, request.session.get("business_id"))
     return render(
         request,
         "categories/list.html",
@@ -53,7 +53,7 @@ async def create(
 ):
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    business = resolve_active_business(db, user)
+    business = resolve_active_business(db, user, request.session.get("business_id"))
 
     validated = _validated(name, description)
     if validated is None:
@@ -79,7 +79,7 @@ async def edit_page(
 ):
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    business = resolve_active_business(db, user)
+    business = resolve_active_business(db, user, request.session.get("business_id"))
 
     category = category_service.get_category(db, business.id, category_id)
     if category is None:
@@ -105,7 +105,7 @@ async def update(
 ):
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    business = resolve_active_business(db, user)
+    business = resolve_active_business(db, user, request.session.get("business_id"))
 
     validated = _validated(name, description)
     if validated is None:
@@ -131,7 +131,7 @@ async def delete(
 ):
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    business = resolve_active_business(db, user)
+    business = resolve_active_business(db, user, request.session.get("business_id"))
 
     try:
         category_service.delete_category(db, business.id, category_id)
