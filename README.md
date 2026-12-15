@@ -70,3 +70,20 @@ Configuration is read from environment variables (all optional):
 ```
 pytest
 ```
+
+## Desktop app
+
+The same application also runs as a native desktop window via PyWebView:
+
+```
+python desktop.py
+```
+
+It starts uvicorn on a free localhost port in a background thread, runs
+migrations first, and opens the UI in a native window. The desktop build keeps
+its SQLite database and session key under `%LOCALAPPDATA%\StockWise` (override
+with `STOCKWISE_DATA_DIR`); explicit `STOCKWISE_DATABASE_URL` and
+`STOCKWISE_SECRET_KEY` values are honoured unchanged, so the desktop and web
+flows can point at the same database. Closing the window stops the server.
+`STOCKWISE_DESKTOP_HEADLESS=1` runs the launcher without a window for
+automated checks.
