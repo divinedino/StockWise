@@ -29,8 +29,10 @@ app/
   routes/          FastAPI routers (auth, categories, products, sales, movements, reports, forecast, pages)
   templates/       Jinja2 HTML templates
   static/          CSS / JS assets
-tests/             Pytest suite
-run.py             Development entry point
+app/  (application package; app.migrate is the Alembic CLI wrapper)
+migrations/       Alembic environment and versioned schema revisions
+tests/            Pytest suite
+run.py            Development entry point
 ```
 
 ## Running locally
@@ -39,14 +41,28 @@ run.py             Development entry point
 python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
+python -m app.migrate upgrade
 python run.py
 ```
 
 Then open http://127.0.0.1:8000
 
+Schema changes are managed with Alembic. After editing models in `app/models/`,
+draft the next revision, review it, then upgrade:
+
+```
+python -m app.migrate revision -m "add column"
+python -m app.migrate upgrade
+```
+
+Tests build their schema straight from the models via metadata, so they do not
+run migrations; `tests/test_migrations.py` exercises the real migration files.
+
 Configuration is read from environment variables (all optional):
 
-- `STOCKWISE_DATABASE_URL` (default `sqlite:///./stockwise.db`)
+- `STOCKWISE_DATABASE_URL` (default `sqlite:///./stockwise.db`; use a
+  PostgreSQL URL such as
+  `postgresql+psycopg://user:pass@host/stockwise` for production)
 - `STOCKWISE_SECRET_KEY` (session signing key; set a strong value in production)
 
 ## Tests

@@ -7,18 +7,16 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from .config import settings
-from .database import Base, engine
-from .models import (  # noqa: F401 (metadata registration)
-    Business,
-    Category,
-    Membership,
-    Product,
-    Sale,
-    SaleItem,
-    StockMovement,
-    User,
+from .routes import (  # noqa: F401 (routers, wired below)
+    auth,
+    categories,
+    forecast,
+    movements,
+    pages,
+    products,
+    reports,
+    sales,
 )
-from .routes import auth, categories, forecast, movements, pages, products, reports, sales
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -32,8 +30,8 @@ def create_app() -> FastAPI:
         session_cookie=settings.session_cookie_name,
     )
 
-    # Dev convenience only; Alembic migrations replace this in a later phase.
-    Base.metadata.create_all(bind=engine)
+    # Schema management moved to Alembic: run `python -m app.migrate upgrade`
+    # (see README) instead of relying on table auto-creation.
 
     app.mount("/static", StaticFiles(directory=str(_STATIC_DIR)), name="static")
 
