@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Record a sale{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Record a sale</h1>
+    <p class="muted">Stock is deducted the moment this sale is saved.</p>
+  </div>
+</header>
+
+<section class="card form-card form-card-wide">
+  {% if products %}
+  <form method="post" action="/sales/new" class="stack" id="sale-form">
+    <div id="sale-lines">
+      <div class="sale-line row gap">
+        <select name="product_id" class="sale-product" required>
+          <option value="0">Choose a product</option>
+          {% for product in products %}
+          <option value="{{ product.id }}">
+            {{ product.name }} — {{ '%.2f' % product.unit_price }} {{ business.currency }} ({{ product.quantity_in_stock }} in stock)
+          </option>
+          {% endfor %}
+        </select>
+        <input type="number" name="quantity" class="sale-qty" min="0" value="0" required>
+        <button type="button" class="btn btn-ghost btn-sm sale-remove" hidden>Remove</button>
+      </div>
+    </div>
+    <div class="row gap">
+      <button type="button" class="btn btn-ghost btn-sm" id="sale-add-line">Add another product</button>
+    </div>
+    <button type="submit" class="btn btn-primary">Save sale</button>
+  </form>
+  {% else %}
+  <p class="muted">Add <a href="/products">products</a> first — a sale needs at least one line item.</p>
+  {% endif %}
+</section>
+{% endblock %}

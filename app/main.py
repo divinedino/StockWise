@@ -8,8 +8,16 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from .config import settings
 from .database import Base, engine
-from .models import Business, Category, Membership, Product, User  # noqa: F401 (metadata registration)
-from .routes import auth, categories, pages, products
+from .models import (  # noqa: F401 (metadata registration)
+    Business,
+    Category,
+    Membership,
+    Product,
+    Sale,
+    SaleItem,
+    User,
+)
+from .routes import auth, categories, pages, products, sales
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -31,6 +39,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(categories.router)
     app.include_router(products.router)
+    app.include_router(sales.router)
     app.include_router(pages.router)
     return app
 

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import get_current_user, resolve_active_business
-from ..services import category_service, product_service
+from ..services import category_service, product_service, sale_service
 from ..templating import render
 
 router = APIRouter()
@@ -36,4 +36,6 @@ async def dashboard(
         category_count=category_service.count_categories(db, business.id),
         product_count=product_service.count_products(db, business.id),
         low_stock_count=product_service.count_low_stock(db, business.id),
+        sales_today=sale_service.sales_today_count(db, business.id),
+        revenue_today=f"{sale_service.revenue_today(db, business.id):,.2f}",
     )

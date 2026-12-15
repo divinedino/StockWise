@@ -138,6 +138,14 @@ select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .badge-danger { background: rgba(255, 107, 107, .15); color: var(--danger); }
 
 .form-card { max-width: 560px; }
+.form-card-wide { max-width: 760px; }
+
+/* Sale entry lines */
+.sale-line { align-items: center; }
+.sale-line + .sale-line { margin-top: .5rem; }
+.sale-product { flex: 1; min-width: 240px; }
+.sale-qty { width: 100px; }
+
 
 /* Tables */
 .table { width: 100%; border-collapse: collapse; }

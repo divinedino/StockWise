@@ -4,6 +4,7 @@ from .business import Business
 from .category import Category
 from .membership import Membership
 from .product import Product
+from .sale import Sale, SaleItem
 from .user import User
 
-__all__ = ["User", "Business", "Membership", "Category", "Product"]
+__all__ = ["User", "Business", "Membership", "Category", "Product", "Sale", "SaleItem"]

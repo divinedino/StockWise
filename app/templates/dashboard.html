@@ -12,7 +12,8 @@
   <div class="card stat"><span class="stat-label">Products</span><span class="stat-value">{{ product_count }}</span><span class="stat-hint"><a href="/products">Manage</a></span></div>
   <div class="card stat"><span class="stat-label">Categories</span><span class="stat-value">{{ category_count }}</span><span class="stat-hint"><a href="/categories">Manage</a></span></div>
   <div class="card stat"><span class="stat-label">Low stock</span><span class="stat-value">{{ low_stock_count }}</span><span class="stat-hint"><a href="/products">Review</a></span></div>
-  <div class="card stat"><span class="stat-label">Sales today</span><span class="stat-value">—</span><span class="stat-hint">Next</span></div>
+  <div class="card stat"><span class="stat-label">Sales today</span><span class="stat-value">{{ sales_today }}</span><span class="stat-hint"><a href="/sales/new">Record</a></span></div>
+  <div class="card stat"><span class="stat-label">Revenue today ({{ business.currency }})</span><span class="stat-value">{{ revenue_today }}</span><span class="stat-hint"><a href="/sales">History</a></span></div>
 </section>
 
 <section class="card">
