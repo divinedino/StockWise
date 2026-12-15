@@ -12,6 +12,10 @@
     <a class="brand" href="/dashboard">
       <span class="brand-mark">SW</span>{{ app_name }}
     </a>
+    <div class="topbar-links">
+      <a href="/dashboard">Dashboard</a>
+      <a href="/categories">Categories</a>
+    </div>
     <div class="topbar-right">
       <span class="muted">{{ current_user.full_name }}</span>
       <form method="post" action="/logout" class="inline-form">

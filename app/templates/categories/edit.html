@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Edit category{% endblock %}
+{% block content %}
+<section class="auth-card card">
+  <h1>Edit category</h1>
+  <form method="post" action="/categories/{{ category.id }}/edit" class="stack">
+    <label>Name
+      <input type="text" name="name" value="{{ category.name }}" minlength="2" maxlength="100" required autofocus>
+    </label>
+    <label>Description <span class="muted">(optional)</span>
+      <input type="text" name="description" value="{{ category.description or '' }}" maxlength="500">
+    </label>
+    <div class="row gap">
+      <button type="submit" class="btn btn-primary">Save changes</button>
+      <a class="btn btn-ghost" href="/categories">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

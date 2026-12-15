@@ -106,6 +106,28 @@ input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .btn-block { width: 100%; }
 .inline-form { display: inline; }
 
+/* Navigation links */
+.topbar-links { display: flex; gap: 1.1rem; }
+.topbar-links a { color: var(--text-dim); font-size: .92rem; }
+.topbar-links a:hover { color: var(--text); text-decoration: none; }
+
+/* Tables */
+.table { width: 100%; border-collapse: collapse; }
+.table th {
+  text-align: left; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--text-dim); padding: .5rem .6rem; border-bottom: 1px solid var(--line);
+}
+.table td { padding: .6rem; border-bottom: 1px solid var(--line); font-size: .95rem; }
+.table tr:last-child td { border-bottom: none; }
+.cell-actions { display: flex; gap: .4rem; align-items: center; }
+.table .cell-actions, .table th.cell-actions { white-space: nowrap; }
+
+/* Side layout (form + list) */
+.grid-side { grid-template-columns: minmax(260px, 340px) 1fr; align-items: start; }
+@media (max-width: 800px) { .grid-side { grid-template-columns: 1fr; } }
+
+.btn-danger { color: var(--danger); border-color: rgba(255, 107, 107, .4); }
+
 /* Flash messages */
 .flash {
   padding: .7rem 1rem; border-radius: 8px;

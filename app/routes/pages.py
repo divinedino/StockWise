@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import get_current_user, resolve_active_business
+from ..services import category_service
 from ..templating import render
 
 router = APIRouter()
@@ -27,4 +28,10 @@ async def dashboard(
     if user is None:
         return RedirectResponse("/login", status_code=303)
     business = resolve_active_business(db, user)
-    return render(request, "dashboard.html", user=user, business=business)
+    return render(
+        request,
+        "dashboard.html",
+        user=user,
+        business=business,
+        category_count=category_service.count_categories(db, business.id),
+    )
