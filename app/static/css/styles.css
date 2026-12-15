@@ -164,6 +164,15 @@ select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .btn-danger { color: var(--danger); border-color: rgba(255, 107, 107, .4); }
 
+/* Movement deltas */
+.delta-pos { color: #6fe0a4; }
+.delta-neg { color: var(--danger); }
+
+/* Tight inline rows (dashboard restock forms) */
+.tight { gap: .4rem; }
+.restock-qty { width: 74px; padding: .35rem .5rem; }
+
+
 /* Flash messages */
 .flash {
   padding: .7rem 1rem; border-radius: 8px;

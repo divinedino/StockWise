@@ -16,11 +16,55 @@
   <div class="card stat"><span class="stat-label">Revenue today ({{ business.currency }})</span><span class="stat-value">{{ revenue_today }}</span><span class="stat-hint"><a href="/sales">History</a></span></div>
 </section>
 
-<section class="card">
-  <h2>Inventory activity</h2>
-  <p class="muted">
-    Products, categories, sales entry and analytics arrive in Phases 2 and 3.
-    This page will be their home.
-  </p>
+<section class="grid grid-side">
+  <div class="card">
+    <h2>Needs restocking</h2>
+    {% if low_stock_items %}
+    <table class="table">
+      <thead><tr><th>Product</th><th class="num">Stock</th><th class="cell-actions">Restock</th></tr></thead>
+      <tbody>
+        {% for product in low_stock_items %}
+        <tr>
+          <td><a href="/products/{{ product.id }}/edit">{{ product.name }}</a></td>
+          <td class="num"><span class="badge {% if product.quantity_in_stock == 0 %}badge-danger{% else %}badge-warn{% endif %}">
+            {{ product.quantity_in_stock }} / {{ product.low_stock_threshold }}</span></td>
+          <td class="cell-actions">
+            <form method="post" action="/products/{{ product.id }}/restock" class="inline-form row gap tight">
+              <input type="number" name="quantity" min="1" value="10" class="restock-qty" required>
+              <button type="submit" class="btn btn-ghost btn-sm">Add</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">Nothing is running low. Keep selling.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Recent activity</h2>
+    {% if recent_movements %}
+    <table class="table">
+      <thead><tr><th>When</th><th>Product</th><th>Change</th><th>Reason</th></tr></thead>
+      <tbody>
+        {% for movement in recent_movements %}
+        <tr>
+          <td class="muted">{{ movement.created_at.strftime("%d %b, %H:%M") }}</td>
+          <td>{{ movement.product.name if movement.product else "—" }}</td>
+          <td class="num {{ 'delta-neg' if movement.quantity_delta < 0 else 'delta-pos' }}">
+            {{ '+' if movement.quantity_delta > 0 else '' }}{{ movement.quantity_delta }}
+          </td>
+          <td>{{ movement.reason | capitalize }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="muted"><a href="/movements">Full stock activity</a></p>
+    {% else %}
+    <p class="muted">No stock movements yet. Products, restocks and sales will appear here.</p>
+    {% endif %}
+  </div>
 </section>
 {% endblock %}

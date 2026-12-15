@@ -36,3 +36,4 @@ class Product(Base):
 
     business = relationship("Business")
     category = relationship("Category", back_populates="products")
+    movements = relationship("StockMovement", back_populates="product", cascade="all, delete-orphan")

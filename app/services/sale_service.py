@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from ..models.product import Product
 from ..models.sale import Sale, SaleItem
+from ..services import movement_service
 
 
 class SaleError(ValueError):
@@ -74,6 +75,14 @@ def record_sale(
             )
         )
         product.quantity_in_stock -= quantity
+        movement_service.record_movement(
+            db,
+            business_id=business_id,
+            product_id=product_id,
+            quantity_delta=-quantity,
+            reason="sale",
+            reference_id=sale.id,
+        )
         total += line_total
 
     sale.total_amount = total

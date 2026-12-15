@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..models.category import Category
 from ..models.product import Product
+from ..services import movement_service
 
 
 class ProductError(ValueError):
@@ -57,6 +58,23 @@ def count_low_stock(db: Session, business_id: int) -> int:
     )
 
 
+def low_stock_products(db: Session, business_id: int, limit: int = 10) -> list[Product]:
+    """Products at or below their threshold, worst shortfall first."""
+    stmt = (
+        select(Product)
+        .where(
+            Product.business_id == business_id,
+            Product.quantity_in_stock <= Product.low_stock_threshold,
+        )
+        .order_by(
+            (Product.quantity_in_stock - Product.low_stock_threshold).asc(),
+            Product.name.asc(),
+        )
+        .limit(limit)
+    )
+    return list(db.scalars(stmt))
+
+
 def create_product(
     db: Session,
     business_id: int,
@@ -82,6 +100,15 @@ def create_product(
         low_stock_threshold=low_stock_threshold,
     )
     db.add(product)
+    db.flush()  # product.id must exist before the ledger row references it
+    if quantity_in_stock != 0:
+        movement_service.record_movement(
+            db,
+            business_id=business_id,
+            product_id=product.id,
+            quantity_delta=quantity_in_stock,
+            reason="initial",
+        )
     db.commit()
     return product
 
@@ -104,6 +131,7 @@ def update_product(
         raise ProductError("Product not found.")
     _ensure_sku_free(db, business_id, sku, exclude_id=product.id)
     _ensure_category_belongs(db, business_id, category_id)
+    stock_delta = quantity_in_stock - product.quantity_in_stock
     product.name = name
     product.sku = sku
     product.description = description
@@ -111,6 +139,33 @@ def update_product(
     product.unit_price = unit_price
     product.quantity_in_stock = quantity_in_stock
     product.low_stock_threshold = low_stock_threshold
+    if stock_delta != 0:
+        movement_service.record_movement(
+            db,
+            business_id=business_id,
+            product_id=product.id,
+            quantity_delta=stock_delta,
+            reason="adjustment",
+        )
+    db.commit()
+    return product
+
+
+def restock_product(db: Session, business_id: int, product_id: int, added: int) -> Product:
+    """Increase stock by a positive amount and log a restock movement."""
+    product = get_product(db, business_id, product_id)
+    if product is None:
+        raise ProductError("Product not found.")
+    if added <= 0:
+        raise ProductError("Enter how many units to add.")
+    product.quantity_in_stock += added
+    movement_service.record_movement(
+        db,
+        business_id=business_id,
+        product_id=product.id,
+        quantity_delta=added,
+        reason="restock",
+    )
     db.commit()
     return product
 

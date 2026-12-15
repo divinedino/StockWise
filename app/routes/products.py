@@ -187,6 +187,32 @@ async def update(
     return RedirectResponse("/products", status_code=303)
 
 
+@router.post("/{product_id}/restock")
+async def restock(
+    request: Request,
+    product_id: int,
+    quantity: str = Form(""),
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if user is None:
+        return RedirectResponse("/login", status_code=303)
+    business = resolve_active_business(db, user)
+
+    try:
+        added = int(quantity)
+    except ValueError:
+        added = 0
+    try:
+        product = product_service.restock_product(db, business.id, product_id, added)
+    except ProductError as exc:
+        _flash(request, str(exc))
+        return RedirectResponse(request.headers.get("referer") or "/products", status_code=303)
+
+    _flash(request, f"Restocked \"{product.name}\": +{added} units.")
+    return RedirectResponse(request.headers.get("referer") or "/products", status_code=303)
+
+
 @router.post("/{product_id}/delete")
 async def delete(
     request: Request,

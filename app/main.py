@@ -15,9 +15,10 @@ from .models import (  # noqa: F401 (metadata registration)
     Product,
     Sale,
     SaleItem,
+    StockMovement,
     User,
 )
-from .routes import auth, categories, pages, products, sales
+from .routes import auth, categories, movements, pages, products, sales
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -40,6 +41,7 @@ def create_app() -> FastAPI:
     app.include_router(categories.router)
     app.include_router(products.router)
     app.include_router(sales.router)
+    app.include_router(movements.router)
     app.include_router(pages.router)
     return app
 
