@@ -1,17 +1,20 @@
 """Category CRUD routes."""
 
+import csv
+import io
+
 from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..deps import get_current_user, resolve_active_business
+from ..deps import get_current_user, require_csrf, resolve_active_business
 from ..schemas.category import CategoryData
 from ..services import category_service
 from ..services.category_service import CategoryError
 from ..templating import render
 
-router = APIRouter(prefix="/categories")
+router = APIRouter(prefix="/categories", dependencies=[Depends(require_csrf)])
 
 
 def _flash(request: Request, message: str) -> None:
@@ -29,17 +32,52 @@ def _validated(name: str, description: str) -> tuple[str, str | None] | None:
 
 @router.get("")
 async def list_page(
-    request: Request, user=Depends(get_current_user), db: Session = Depends(get_db)
+    request: Request,
+    q: str = "",
+    sort: str = "name_asc",
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
     if user is None:
         return RedirectResponse("/login", status_code=303)
     business = resolve_active_business(db, user, request.session.get("business_id"))
+    valid_sort = sort if sort in ("name_asc", "name_desc", "most_products") else "name_asc"
+    rows = category_service.list_categories_with_stats(
+        db, business.id, search=q or None, sort=valid_sort
+    )
+    summary = category_service.category_summary(db, business.id)
     return render(
         request,
         "categories/list.html",
         user=user,
         business=business,
-        categories=category_service.list_categories(db, business.id),
+        category_rows=rows,
+        categories=[r["category"] for r in rows],
+        summary=summary,
+        q=q,
+        sort=valid_sort,
+    )
+
+
+@router.get("/export")
+async def export_csv(
+    request: Request,
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if user is None:
+        return RedirectResponse("/login", status_code=303)
+    business = resolve_active_business(db, user, request.session.get("business_id"))
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["name", "description", "products", "stock_value"])
+    for row in category_service.list_categories_with_stats(db, business.id):
+        cat = row["category"]
+        writer.writerow([cat.name, cat.description or "", row["product_count"], f"{row['stock_value']:.2f}"])
+    return Response(
+        content=buffer.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="categories.csv"'},
     )
 
 
@@ -66,7 +104,7 @@ async def create(
         _flash(request, str(exc))
         return RedirectResponse("/categories", status_code=303)
 
-    _flash(request, f"Category \"{validated[0]}\" created.")
+    _flash(request, "Category created successfully.")
     return RedirectResponse("/categories", status_code=303)
 
 
@@ -118,7 +156,7 @@ async def update(
         _flash(request, str(exc))
         return RedirectResponse(f"/categories/{category_id}/edit", status_code=303)
 
-    _flash(request, f"Category \"{validated[0]}\" updated.")
+    _flash(request, "Category updated successfully.")
     return RedirectResponse("/categories", status_code=303)
 
 

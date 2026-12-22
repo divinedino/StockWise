@@ -11,10 +11,12 @@ from .routes import (  # noqa: F401 (routers, wired below)
     auth,
     categories,
     forecast,
+    invitations,
     members,
     movements,
     pages,
     products,
+    profile,
     reports,
     sales,
 )
@@ -43,7 +45,9 @@ def create_app() -> FastAPI:
     app.include_router(movements.router)
     app.include_router(reports.router)
     app.include_router(forecast.router)
+    app.include_router(invitations.router)
     app.include_router(members.router)
+    app.include_router(profile.router)
     app.include_router(pages.router)
     return app
 

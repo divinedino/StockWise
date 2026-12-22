@@ -1,51 +1,198 @@
 {% extends "base.html" %}
 {% block title %}Stock activity{% endblock %}
 {% block content %}
+{% set store_name = business.name if business.name and business.name|lower != 'nil' else 'My Store' %}
+
 <header class="page-head">
   <div>
     <h1>Stock activity</h1>
-    <p class="muted">Every change to {{ business.name }}'s stock levels, newest first.</p>
+    <p class="muted">Every change to {{ store_name }}'s stock levels, newest first.</p>
+  </div>
+  <div class="row gap wrap">
+    <a class="btn btn-ghost btn-sm" href="/movements/export?product={{ product_filter }}&reason={{ reason_filter }}&q={{ q | urlencode }}&date_from={{ date_from }}&date_to={{ date_to }}">Export CSV</a>
   </div>
 </header>
 
-<section class="card">
-  <form method="get" action="/movements" class="filters row gap wrap">
-    <select name="product" aria-label="Filter by product">
-      <option value="0">All products</option>
-      {% for product in products %}
-      <option value="{{ product.id }}" {% if product.id == product_filter %}selected{% endif %}>{{ product.name }}</option>
-      {% endfor %}
-    </select>
-    <button type="submit" class="btn btn-ghost btn-sm">Filter</button>
+<section class="grid activity-kpis">
+  <div class="kpi-light kpi-top-neutral">
+    <span class="kpi-label">Movements</span>
+    <span class="stat-value">{{ total_movements }}</span>
+    <span class="kpi-sub">Matching selected filters</span>
+  </div>
+
+  <div class="kpi-light kpi-top-green">
+    <span class="kpi-label">Units added</span>
+    <span class="stat-value delta-pos">{{ units_added }}</span>
+    <span class="kpi-sub">Restocks, initial &amp; gains</span>
+  </div>
+
+  <div class="kpi-light kpi-top-red">
+    <span class="kpi-label">Units removed</span>
+    <span class="stat-value delta-neg">{{ units_removed }}</span>
+    <span class="kpi-sub">Sales &amp; reductions</span>
+  </div>
+
+  <div class="kpi-light kpi-top-amber">
+    <span class="kpi-label">Net change</span>
+    <span class="stat-value">{{ net_change }}</span>
+    <span class="kpi-sub">Overall stock shift</span>
+  </div>
+</section>
+
+<section class="card filter-card">
+  <form method="get" action="/movements" class="activity-filter-stack" id="movements-filter-form">
+    <div class="activity-filters-top">
+      <select name="product" aria-label="Filter by product" onchange="this.form.submit()">
+        <option value="0">All products</option>
+        {% for product in products %}
+        <option value="{{ product.id }}" {% if product.id == product_filter %}selected{% endif %}>{{ product.name }}</option>
+        {% endfor %}
+      </select>
+      <div class="filter-search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="text" name="q" value="{{ q }}" placeholder="Search reference (e.g. Sale #3)..." aria-label="Search activity">
+      </div>
+      <div class="date-range-group">
+        <input type="date" name="date_from" value="{{ date_from }}" aria-label="From date" onchange="this.form.submit()">
+        <span class="muted">to</span>
+        <input type="date" name="date_to" value="{{ date_to }}" aria-label="To date" onchange="this.form.submit()">
+      </div>
+    </div>
+
+    <div class="reason-pills">
+      <input type="hidden" name="reason" value="{{ reason_filter }}">
+      {% set base_qs = 'product=' ~ product_filter ~ '&q=' ~ (q | urlencode) ~ '&date_from=' ~ date_from ~ '&date_to=' ~ date_to %}
+      <a href="/movements?{{ base_qs }}" class="reason-pill {% if not reason_filter %}active{% endif %}">All</a>
+      <a href="/movements?{{ base_qs }}&reason=sale" class="reason-pill {% if reason_filter == 'sale' %}active{% endif %}">Sale</a>
+      <a href="/movements?{{ base_qs }}&reason=restock" class="reason-pill {% if reason_filter == 'restock' %}active{% endif %}">Restock</a>
+      <a href="/movements?{{ base_qs }}&reason=adjustment" class="reason-pill {% if reason_filter == 'adjustment' %}active{% endif %}">Adjustment</a>
+      <a href="/movements?{{ base_qs }}&reason=initial" class="reason-pill {% if reason_filter == 'initial' %}active{% endif %}">Initial</a>
+    </div>
   </form>
 </section>
 
-<section class="card">
-  {% if movements %}
-  <table class="table">
-    <thead>
-      <tr><th>When</th><th>Product</th><th>Change</th><th>Reason</th><th>Reference</th></tr>
-    </thead>
-    <tbody>
-      {% for movement in movements %}
-      <tr>
-        <td class="muted">{{ movement.created_at.strftime("%d %b %Y, %H:%M") }}</td>
-        <td>{{ movement.product.name if movement.product else "—" }}</td>
-        <td class="num {{ 'delta-neg' if movement.quantity_delta < 0 else 'delta-pos' }}">
+<section class="card table-card">
+  {% if groups %}
+  <div class="table-wrap" id="movements-table-view">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th>Reason</th>
+          <th>Change</th>
+          <th>Stock after</th>
+          <th>Reference</th>
+          <th class="num">Time</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for group in groups %}
+        <tr class="date-group-row">
+          <td colspan="6">{{ group.label }}</td>
+        </tr>
+        {% for item in group.entries %}
+        {% set movement = item.movement %}
+        {% set cat_tone = 'cat-tone-' ~ (movement.product.category_id % 6) if movement.product and movement.product.category_id else 'cat-tone-none' %}
+        <tr>
+          <td>
+            <div class="product-cell">
+              <span class="product-avatar {{ cat_tone }}">{{ movement.product.name[:1] | upper if movement.product else '?' }}</span>
+              {% if movement.product %}
+              <a href="/products/{{ movement.product_id }}/edit" class="product-title">{{ movement.product.name }}</a>
+              {% else %}
+              <span>—</span>
+              {% endif %}
+            </div>
+          </td>
+          <td>
+            <span class="reason-badge reason-{{ movement.reason }}">{{ movement.reason | capitalize }}</span>
+          </td>
+          <td>
+            <span class="change-pill {{ 'change-neg' if movement.quantity_delta < 0 else 'change-pos' }}">
+              {{ '+' if movement.quantity_delta > 0 else '' }}{{ movement.quantity_delta }}
+            </span>
+          </td>
+          <td class="price-cell">{{ item.stock_after if item.stock_after is not none else '—' }}</td>
+          <td>
+            {% if movement.reason == 'sale' and movement.reference_id %}
+            <a href="/sales/{{ movement.reference_id }}" class="link-orange">Sale #{{ movement.reference_id }}</a>
+            {% else %}
+            <span class="muted">—</span>
+            {% endif %}
+          </td>
+          <td class="num muted">{{ movement.created_at.strftime("%H:%M") }}</td>
+        </tr>
+        {% endfor %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="movements-mobile-grid" id="movements-grid-view">
+    {% for group in groups %}
+    <div class="mobile-date-label">{{ group.label }}</div>
+    {% for item in group.entries %}
+    {% set movement = item.movement %}
+    <article class="product-card">
+      <div class="product-card-top">
+        <div class="product-cell">
+          <span class="product-avatar cat-tone-none">{{ movement.product.name[:1] | upper if movement.product else '?' }}</span>
+          <div class="product-meta">
+            {% if movement.product %}
+            <a href="/products/{{ movement.product_id }}/edit" class="product-title">{{ movement.product.name }}</a>
+            {% else %}
+            <strong>—</strong>
+            {% endif %}
+            <span class="product-sku muted">{{ movement.created_at.strftime("%H:%M") }}</span>
+          </div>
+        </div>
+        <span class="change-pill {{ 'change-neg' if movement.quantity_delta < 0 else 'change-pos' }}">
           {{ '+' if movement.quantity_delta > 0 else '' }}{{ movement.quantity_delta }}
-        </td>
-        <td>{{ movement.reason | capitalize }}</td>
-        <td class="muted">
+        </span>
+      </div>
+      <div class="product-card-mid">
+        <div>
+          <span class="muted">Reason</span>
+          <span class="reason-badge reason-{{ movement.reason }}">{{ movement.reason | capitalize }}</span>
+        </div>
+        <div>
+          <span class="muted">Stock after</span>
+          <strong>{{ item.stock_after if item.stock_after is not none else '—' }}</strong>
+        </div>
+        <div>
+          <span class="muted">Reference</span>
           {% if movement.reason == 'sale' and movement.reference_id %}
-          <a href="/sales/{{ movement.reference_id }}">Sale #{{ movement.reference_id }}</a>
-          {% else %}—{% endif %}
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+          <a href="/sales/{{ movement.reference_id }}" class="link-orange">Sale #{{ movement.reference_id }}</a>
+          {% else %}
+          <span class="muted">—</span>
+          {% endif %}
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+    {% endfor %}
+  </div>
+
+  <div class="table-foot">
+    <span class="muted">Showing {{ start_idx }}–{{ end_idx }} of {{ total_movements }} movement{{ 's' if total_movements != 1 else '' }}</span>
+    <div class="row gap tight">
+      {% set pag_qs = 'product=' ~ product_filter ~ '&reason=' ~ reason_filter ~ '&q=' ~ (q | urlencode) ~ '&date_from=' ~ date_from ~ '&date_to=' ~ date_to %}
+      {% if page > 1 %}
+      <a class="btn btn-ghost btn-sm" href="/movements?{{ pag_qs }}&page={{ page - 1 }}">Previous</a>
+      {% else %}
+      <span class="btn btn-ghost btn-sm btn-disabled" aria-disabled="true">Previous</span>
+      {% endif %}
+      {% if page < total_pages %}
+      <a class="btn btn-ghost btn-sm" href="/movements?{{ pag_qs }}&page={{ page + 1 }}">Next</a>
+      {% else %}
+      <span class="btn btn-ghost btn-sm btn-disabled" aria-disabled="true">Next</span>
+      {% endif %}
+    </div>
+  </div>
   {% else %}
-  <p class="muted">No stock movements recorded yet.</p>
+  <div class="empty-state">
+    <p class="muted">No stock movements recorded yet.</p>
+  </div>
   {% endif %}
 </section>
 {% endblock %}

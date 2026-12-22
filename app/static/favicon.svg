@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#204A3A"/>
+      <stop offset="1" stop-color="#153A2D"/>
+    </linearGradient>
+    <linearGradient id="cube-edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F47A5B"/>
+      <stop offset="0.52" stop-color="#E0573B"/>
+      <stop offset="1" stop-color="#D64B32"/>
+    </linearGradient>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="13" stitchTiles="stitch" result="noise"/>
+      <feColorMatrix in="noise" type="saturate" values="0" result="gray"/>
+      <feComposite in="gray" in2="SourceAlpha" operator="in"/>
+    </filter>
+    <filter id="tile-shadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#061811" flood-opacity="0.4"/>
+    </filter>
+    <filter id="cube-shadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="9" stdDeviation="8" flood-color="#071A13" flood-opacity="0.48"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" rx="224" fill="#14382B"/>
+  <rect width="1024" height="1024" rx="224" fill="#FFFFFF" opacity="0.035" filter="url(#grain)"/>
+  <rect x="204" y="204" width="616" height="616" rx="176" fill="url(#tile)" stroke="#8FAE9F" stroke-opacity="0.34" stroke-width="14" filter="url(#tile-shadow)"/>
+  <rect x="211" y="211" width="602" height="602" rx="168" fill="#FFFFFF" opacity="0.025" filter="url(#grain)"/>
+  <path d="M382 214h260c105 0 168 63 168 168" fill="none" stroke="#C3D9CE" stroke-opacity="0.13" stroke-width="10" stroke-linecap="round"/>
+  <g filter="url(#cube-shadow)">
+    <path d="m512 286 210 121-210 121-210-121Z" fill="#1B4938"/>
+    <path d="m302 407 210 121v210L302 617Z" fill="#174131"/>
+    <path d="m722 407-210 121v210l210-121Z" fill="#14382B"/>
+    <path d="m512 286 210 121v210L512 738 302 617V407Z" fill="none" stroke="url(#cube-edge)" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="m302 407 210 121 210-121M512 528v210" fill="none" stroke="url(#cube-edge)" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="m326 404 186-107" fill="none" stroke="#FF9A7E" stroke-opacity="0.62" stroke-width="12" stroke-linecap="round"/>
+    <path d="M512 551v157" fill="none" stroke="#FF9276" stroke-opacity="0.38" stroke-width="10" stroke-linecap="round"/>
+  </g>
+</svg>

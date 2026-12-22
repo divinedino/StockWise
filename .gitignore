@@ -12,6 +12,9 @@ venv/
 *.db
 *.sqlite3
 
+# User-uploaded avatars
+app/static/uploads/
+
 # Environment / secrets
 .env
 

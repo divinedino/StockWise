@@ -257,3 +257,18 @@ def test_dashboard_shows_product_and_low_stock_counts(client):
     page = client.get("/dashboard").content
     assert page.count(b'<span class="stat-value">3</span>') >= 1  # product count
     assert page.count(b'<span class="stat-value">2</span>') >= 1  # low + out-of-stock items
+
+
+def test_new_product_page(client):
+    unauth = client.get("/products/new", follow_redirects=False)
+    assert unauth.status_code == 303
+    assert unauth.headers["location"] == "/login"
+
+    _setup(client)
+    _login(client, REGISTER_A)
+    _create_category(client, "Beverages")
+
+    response = client.get("/products/new")
+    assert response.status_code == 200
+    assert b"Add product" in response.content
+    assert b"Beverages" in response.content

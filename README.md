@@ -9,7 +9,7 @@ Phase 1 (Foundation): project scaffolding, database core, and authentication.
 - Frontend: Jinja2 templates, HTML, CSS, JavaScript
 - Database: SQLite during development, PostgreSQL for production
 - Visualisation: Plotly (vendored plotly.min.js served from /static)
-- Forecasting: scikit-learn linear regression over daily demand history
+- Forecasting: daily demand with capped outliers and exponential smoothing
 - Testing: Pytest
 
 ## Project layout

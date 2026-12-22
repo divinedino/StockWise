@@ -211,3 +211,15 @@ def test_dashboard_sales_and_revenue_today(client):
     values = [part.split("<")[0] for part in html.split(marker)[1:]]
     assert "1" in values      # sales today
     assert "200.00" in values  # revenue today
+
+
+def test_dashboard_empty_state_and_zero_stat_sparklines(client):
+    _register(client, REGISTER_A)
+    _login(client, REGISTER_A)
+
+    html = client.get("/dashboard").text
+
+    assert "No sales yet. Record your first sale to see revenue trends." in html
+    assert 'href="/sales/new" class="btn btn-primary btn-sm">Record Sale</a>' in html
+    assert "kpi-spark" not in html
+    assert "Starting to build your catalog" in html

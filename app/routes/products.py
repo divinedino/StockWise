@@ -2,19 +2,22 @@
 
 import csv
 import io
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..deps import get_current_user, resolve_active_business
+from ..deps import get_current_user, require_csrf, resolve_active_business
+from ..models.product import Product
 from ..schemas.product import ProductData
 from ..services import category_service, product_service
 from ..services.product_service import ProductError
 from ..templating import render
 
-router = APIRouter(prefix="/products")
+router = APIRouter(prefix="/products", dependencies=[Depends(require_csrf)])
 
 CSV_COLUMNS = [
     "name",
@@ -72,6 +75,9 @@ async def list_page(
     request: Request,
     q: str = "",
     category: str = "",
+    status: str = "",
+    sort: str = "name_asc",
+    page: int = 1,
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -84,9 +90,47 @@ async def list_page(
     except ValueError:
         category_filter = None
 
-    products = product_service.list_products(
-        db, business.id, search=q or None, category_id=category_filter
+    valid_status = status if status in ("in_stock", "low", "out") else ""
+    valid_sort = sort if sort in ("name_asc", "name_desc") else "name_asc"
+
+    all_matching = product_service.list_products(
+        db,
+        business.id,
+        search=q or None,
+        category_id=category_filter,
+        status=valid_status or None,
+        sort=valid_sort,
     )
+
+    per_page = 15
+    total_filtered = len(all_matching)
+    total_pages = max(1, (total_filtered + per_page - 1) // per_page)
+    current_page = max(1, min(page, total_pages))
+    start_offset = (current_page - 1) * per_page
+    products = all_matching[start_offset : start_offset + per_page]
+
+    product_count = product_service.count_products(db, business.id)
+    low_stock_count = product_service.count_low_stock(db, business.id)
+    out_of_stock_count = product_service.count_out_of_stock(db, business.id)
+    total_stock_units = (
+        db.scalar(
+            select(func.coalesce(func.sum(Product.quantity_in_stock), 0)).where(
+                Product.business_id == business.id
+            )
+        )
+        or 0
+    )
+    max_stock = max([p.quantity_in_stock for p in products], default=1) or 1
+    week_ago = datetime.now(timezone.utc) - timedelta(days=7)
+    products_added_week = (
+        db.scalar(
+            select(func.count())
+            .select_from(Product)
+            .where(Product.business_id == business.id, Product.created_at >= week_ago)
+        )
+        or 0
+    )
+
     return render(
         request,
         "products/list.html",
@@ -96,6 +140,37 @@ async def list_page(
         categories=category_service.list_categories(db, business.id),
         q=q,
         category_filter=category_filter or 0,
+        status_filter=valid_status,
+        sort=valid_sort,
+        page=current_page,
+        total_pages=total_pages,
+        total_filtered=total_filtered,
+        start_idx=(start_offset + 1) if total_filtered > 0 else 0,
+        end_idx=min(start_offset + len(products), total_filtered),
+        product_count=product_count,
+        low_stock_count=low_stock_count,
+        out_of_stock_count=out_of_stock_count,
+        total_stock_units=int(total_stock_units),
+        products_added_week=int(products_added_week),
+        max_stock=max_stock,
+    )
+
+
+@router.get("/new")
+async def new_page(
+    request: Request,
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if user is None:
+        return RedirectResponse("/login", status_code=303)
+    business = resolve_active_business(db, user, request.session.get("business_id"))
+    return render(
+        request,
+        "products/new.html",
+        user=user,
+        business=business,
+        categories=category_service.list_categories(db, business.id),
     )
 
 

@@ -1,53 +1,198 @@
 {% extends "base.html" %}
 {% block title %}Categories{% endblock %}
 {% block content %}
+{% set store_name = business.name if business.name and business.name|lower != 'nil' else 'My Store' %}
+{% set currency_sym = '₦' if business.currency == 'NGN' else business.currency ~ ' ' %}
+
 <header class="page-head">
   <div>
     <h1>Categories</h1>
-    <p class="muted">Group products for {{ business.name }} so reporting stays clean.</p>
+    <p class="muted">Group products for {{ store_name }} so reporting stays clean.</p>
+  </div>
+  <div class="row gap wrap">
+    <button type="button" class="btn btn-primary btn-sm" id="open-category-drawer">+ Add category</button>
+    <a class="btn btn-ghost btn-sm" href="/categories/export">Export CSV</a>
   </div>
 </header>
 
-<div class="grid grid-side">
-  <section class="card">
-    <h2>Add a category</h2>
-    <form method="post" action="/categories" class="stack">
-      <label>Name
-        <input type="text" name="name" minlength="2" maxlength="100" required autofocus>
-      </label>
-      <label>Description <span class="muted">(optional)</span>
-        <input type="text" name="description" maxlength="500">
-      </label>
-      <button type="submit" class="btn btn-primary">Add category</button>
-    </form>
-  </section>
+<section class="grid products-kpis">
+  <div class="kpi-dark kpi-slate">
+    <span class="kpi-label">Total categories</span>
+    <span class="stat-value">{{ summary.total_categories }}</span>
+    <span class="kpi-trend {{ 'kpi-trend-up' if summary.active_categories > 0 else 'kpi-trend-flat' }}">
+      {{ summary.active_categories }} of {{ summary.total_categories }} in use
+    </span>
+  </div>
 
-  <section class="card">
+  <div class="kpi-dark kpi-slate">
+    <span class="kpi-label">Products categorized</span>
+    <span class="stat-value">{{ summary.categorized_products }}</span>
+    <span class="kpi-sub">Total unique items</span>
+  </div>
+
+  <div class="kpi-dark kpi-slate">
+    <span class="kpi-label">Most active category</span>
+    <span class="stat-value kpi-value-truncate">{{ summary.top_name }}</span>
+    <span class="kpi-sub">
+      {% if summary.top_products > 0 %}
+      {{ summary.top_products }} product{{ 's' if summary.top_products != 1 else '' }} · {{ currency_sym }}{{ "{:,.0f}".format(summary.top_value) }} stock value
+      {% else %}
+      No products assigned yet
+      {% endif %}
+    </span>
+  </div>
+
+  <div class="kpi-dark kpi-slate">
+    <span class="kpi-label">Uncategorized items</span>
+    <span class="stat-value">{{ summary.uncategorized_products }}</span>
+    <span class="kpi-trend {{ 'kpi-trend-up' if summary.uncategorized_products == 0 else 'kpi-trend-down' }}">
+      {% if summary.uncategorized_products == 0 %}● All healthy{% else %}Assign categories{% endif %}
+    </span>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head">
     <h2>Your categories</h2>
-    {% if categories %}
+    {% if q %}
+    <a href="/categories" class="link-orange">Clear search</a>
+    {% endif %}
+  </div>
+
+  <form method="get" action="/categories" class="categories-filters">
+    <div class="filter-search-wrap">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input type="text" name="q" value="{{ q }}" placeholder="Search categories..." aria-label="Search categories">
+    </div>
+    <select name="sort" aria-label="Sort categories" onchange="this.form.submit()">
+      <option value="name_asc" {% if sort == 'name_asc' %}selected{% endif %}>Sort by: Name (A–Z)</option>
+      <option value="name_desc" {% if sort == 'name_desc' %}selected{% endif %}>Sort by: Name (Z–A)</option>
+      <option value="most_products" {% if sort == 'most_products' %}selected{% endif %}>Sort by: Most products</option>
+    </select>
+  </form>
+
+  {% if category_rows %}
+  <div class="table-wrap" id="categories-table-view">
     <table class="table">
       <thead>
-        <tr><th>Name</th><th>Description</th><th class="cell-actions">Actions</th></tr>
+        <tr>
+          <th>Name</th>
+          <th>Description</th>
+          <th>Products</th>
+          <th class="num">Actions</th>
+        </tr>
       </thead>
       <tbody>
-        {% for category in categories %}
+        {% for row in category_rows %}
+        {% set category = row.category %}
         <tr>
-          <td>{{ category.name }}</td>
+          <td>
+            <div class="product-cell">
+              <span class="product-avatar">{{ category.name[:1] | upper }}</span>
+              <a href="/categories/{{ category.id }}/edit" class="product-title">{{ category.name }}</a>
+            </div>
+          </td>
           <td class="muted">{{ category.description or "—" }}</td>
-          <td class="cell-actions">
-            <a class="btn btn-ghost btn-sm" href="/categories/{{ category.id }}/edit">Edit</a>
-            <form method="post" action="/categories/{{ category.id }}/delete" class="inline-form"
-                  onsubmit="return confirm('Delete this category?');">
-              <button type="submit" class="btn btn-ghost btn-sm btn-danger">Delete</button>
-            </form>
+          <td>
+            <a href="/products?category={{ category.id }}" class="cat-pill">
+              {{ row.product_count }} product{{ 's' if row.product_count != 1 else '' }}
+            </a>
+          </td>
+          <td>
+            <div class="cell-actions cell-actions-end">
+              <a class="btn btn-ghost btn-sm" href="/categories/{{ category.id }}/edit">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                Edit
+              </a>
+              <form method="post" action="/categories/{{ category.id }}/delete" class="inline-form"
+                    onsubmit="return confirm('Delete this category?');">
+                {% include "_csrf.html" %}
+                <button type="submit" class="btn btn-ghost btn-sm btn-danger">
+                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                  Delete
+                </button>
+              </form>
+            </div>
           </td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
-    {% else %}
-    <p class="muted">No categories yet. Add your first one on the left.</p>
-    {% endif %}
-  </section>
-</div>
+  </div>
+
+  <div class="categories-mobile-grid" id="categories-grid-view">
+    {% for row in category_rows %}
+    {% set category = row.category %}
+    <article class="product-card">
+      <div class="product-card-top">
+        <div class="product-cell">
+          <span class="product-avatar">{{ category.name[:1] | upper }}</span>
+          <div class="product-meta">
+            <a href="/categories/{{ category.id }}/edit" class="product-title">{{ category.name }}</a>
+            <span class="product-sku muted">{{ category.description or "No description" }}</span>
+          </div>
+        </div>
+        <a href="/products?category={{ category.id }}" class="cat-pill">
+          {{ row.product_count }} product{{ 's' if row.product_count != 1 else '' }}
+        </a>
+      </div>
+      <div class="cell-actions">
+        <a class="btn btn-ghost btn-sm" href="/categories/{{ category.id }}/edit">Edit</a>
+        <form method="post" action="/categories/{{ category.id }}/delete" class="inline-form"
+              onsubmit="return confirm('Delete this category?');">
+          {% include "_csrf.html" %}
+          <button type="submit" class="btn btn-ghost btn-sm btn-danger">Delete</button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+  <div class="table-foot">
+    <span class="muted">Showing 1–{{ category_rows | length }} of {{ category_rows | length }} categor{{ 'ies' if category_rows | length != 1 else 'y' }}</span>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p class="muted">
+      {% if q %}
+      No categories match "{{ q }}".
+      {% else %}
+      No categories yet. Add your first one to group products.
+      {% endif %}
+    </p>
+    <button type="button" class="btn btn-primary btn-sm" id="empty-open-category-drawer">+ Add category</button>
+  </div>
+  {% endif %}
+</section>
+
+{% endblock %}
+
+{% block overlays %}
+<div class="drawer-backdrop" id="category-drawer-backdrop" hidden></div>
+<aside class="drawer" id="category-drawer" aria-labelledby="category-drawer-title" hidden>
+  <div class="drawer-head">
+    <div>
+      <h2 id="category-drawer-title">Add category</h2>
+      <p class="muted">Create a new category to group your products.</p>
+    </div>
+    <button type="button" class="btn btn-ghost btn-sm" id="close-category-drawer" aria-label="Close">✕</button>
+  </div>
+  <form method="post" action="/categories" class="drawer-form">
+    {% include "_csrf.html" %}
+    <div class="drawer-body stack">
+      <label>
+        <span>Name</span>
+        <input type="text" name="name" id="category-name-input" minlength="2" maxlength="100" placeholder="e.g., Electronics, Beverages" required>
+      </label>
+      <label>
+        <span>Description <span class="muted">(optional)</span></span>
+        <textarea name="description" rows="4" maxlength="500" placeholder="What kind of items belong here?"></textarea>
+      </label>
+    </div>
+    <div class="drawer-foot">
+      <button type="button" class="btn btn-ghost" id="cancel-category-drawer">Cancel</button>
+      <button type="submit" class="btn btn-primary">Save</button>
+    </div>
+  </form>
+</aside>
 {% endblock %}

@@ -129,3 +129,54 @@ def test_businesses_only_see_their_own_categories(client):
     # The row is untouched: only its owning business can remove it.
     _login(client, REGISTER_A)
     assert b"Household" in client.get("/categories").content
+
+
+def test_category_summary_highest_stock_value_and_tie(client):
+    from sqlalchemy import select
+
+    from app.database import SessionLocal
+    from app.models import Business
+    from app.services import category_service
+
+    _register(client, REGISTER_A)
+    _login(client, REGISTER_A)
+    assert _create(client, "Stationary").status_code == 303
+    assert _create(client, "Food").status_code == 303
+
+    stat_id = _category_id("Ada Stores", "Stationary")
+    food_id = _category_id("Ada Stores", "Food")
+
+    # Equal stock value (1000 each) -> tie shows "-"
+    client.post(
+        "/products",
+        data={
+            "name": "Pencil", "sku": "P-1", "description": "", "category_id": str(stat_id),
+            "unit_price": "100.00", "quantity_in_stock": "10", "low_stock_threshold": "2",
+        },
+    )
+    client.post(
+        "/products",
+        data={
+            "name": "Yam", "sku": "Y-1", "description": "", "category_id": str(food_id),
+            "unit_price": "500.00", "quantity_in_stock": "2", "low_stock_threshold": "2",
+        },
+    )
+
+    db = SessionLocal()
+    try:
+        business_id = db.scalar(select(Business.id).where(Business.name == "Ada Stores"))
+        assert category_service.category_summary(db, business_id)["top_name"] == "-"
+    finally:
+        db.close()
+
+    # Add another product to Food so it has strictly higher stock value.
+    client.post(
+        "/products",
+        data={
+            "name": "Rice", "sku": "R-1", "description": "", "category_id": str(food_id),
+            "unit_price": "1000.00", "quantity_in_stock": "1", "low_stock_threshold": "1",
+        },
+    )
+    html = client.get("/categories").text
+    assert "2 of 2 in use" in html
+    assert "Food" in html

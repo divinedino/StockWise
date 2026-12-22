@@ -1,106 +1,247 @@
 {% extends "base.html" %}
 {% block title %}Products{% endblock %}
 {% block content %}
+{% set store_name = business.name if business.name and business.name|lower != 'nil' else 'My Store' %}
+{% set currency_sym = '₦' if business.currency == 'NGN' else business.currency ~ ' ' %}
+{% set next_sort = 'name_desc' if sort == 'name_asc' else 'name_asc' %}
+
 <header class="page-head">
   <div>
     <h1>Products</h1>
-    <p class="muted">Everything {{ business.name }} sells, with live stock levels.</p>
+    <p class="muted">Everything {{ store_name }} sells, with live stock levels.</p>
   </div>
   <div class="row gap wrap">
     <a class="btn btn-ghost btn-sm" href="/products/import">Import CSV</a>
     <a class="btn btn-ghost btn-sm" href="/products/export">Export CSV</a>
+    <a class="btn btn-primary btn-sm" href="/products/new">+ Add product</a>
   </div>
 </header>
 
-<section class="card">
-  <form method="get" action="/products" class="filters row gap wrap">
-    <input type="text" name="q" value="{{ q }}" placeholder="Search by name" class="filter-grow">
-    <select name="category" aria-label="Filter by category">
+<section class="grid products-kpis">
+  <div class="kpi-dark kpi-slate">
+    <span class="kpi-label">Total products</span>
+    <span class="stat-value">{{ product_count }}</span>
+    <span class="kpi-trend {{ 'kpi-trend-up' if products_added_week > 0 else 'kpi-trend-flat' }}">
+      {% if products_added_week > 0 %}↗ +{{ products_added_week }} this week{% else %}0 added this week{% endif %}
+    </span>
+  </div>
+
+  <div class="kpi-dark kpi-slate">
+    <span class="kpi-label">Total stock units</span>
+    <span class="stat-value">{{ total_stock_units }}</span>
+    <span class="kpi-sub">Across {{ product_count }} product{{ 's' if product_count != 1 else '' }}</span>
+  </div>
+
+  <div class="kpi-dark kpi-slate">
+    <span class="kpi-label">Low stock</span>
+    <span class="stat-value">{{ low_stock_count }}</span>
+    <span class="kpi-trend {{ 'kpi-trend-up' if low_stock_count == 0 else 'kpi-trend-down' }}">
+      {% if low_stock_count == 0 %}● All healthy{% else %}{{ low_stock_count }} need restock{% endif %}
+    </span>
+  </div>
+
+  <div class="kpi-dark kpi-slate">
+    <span class="kpi-label">Out of stock</span>
+    <span class="stat-value">{{ out_of_stock_count }}</span>
+    <span class="kpi-trend {{ 'kpi-trend-flat' if out_of_stock_count == 0 else 'kpi-trend-down' }}">
+      {% if out_of_stock_count == 0 %}None out of stock{% else %}Restock needed{% endif %}
+    </span>
+  </div>
+</section>
+
+<section class="card filter-card">
+  <form method="get" action="/products" class="products-filters" id="products-filter-form">
+    <div class="filter-search-wrap">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input type="text" name="q" value="{{ q }}" placeholder="Search by name, SKU, category..." aria-label="Search products">
+    </div>
+    <select name="category" aria-label="Filter by category" onchange="this.form.submit()">
       <option value="0">All categories</option>
       {% for category in categories %}
       <option value="{{ category.id }}" {% if category.id == category_filter %}selected{% endif %}>{{ category.name }}</option>
       {% endfor %}
     </select>
-    <button type="submit" class="btn btn-ghost btn-sm">Filter</button>
+    <select name="status" aria-label="Filter by status" onchange="this.form.submit()">
+      <option value="">All status</option>
+      <option value="in_stock" {% if status_filter == 'in_stock' %}selected{% endif %}>In stock</option>
+      <option value="low" {% if status_filter == 'low' %}selected{% endif %}>Low stock</option>
+      <option value="out" {% if status_filter == 'out' %}selected{% endif %}>Out of stock</option>
+    </select>
+    <input type="hidden" name="sort" value="{{ sort }}">
+    <div class="view-toggle" role="group" aria-label="View mode">
+      <button type="button" class="view-btn active" data-view="table" title="Table view" aria-label="Table view">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+      </button>
+      <button type="button" class="view-btn" data-view="grid" title="Grid view" aria-label="Grid view">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+      </button>
+    </div>
   </form>
 </section>
 
-<div class="grid grid-side">
-  <section class="card">
-    <h2>Add a product</h2>
-    {% if categories %}
-    <form method="post" action="/products" class="stack">
-      <label>Name
-        <input type="text" name="name" minlength="2" maxlength="255" required>
-      </label>
-      <label>SKU <span class="muted">(optional)</span>
-        <input type="text" name="sku" maxlength="50">
-      </label>
-      <label>Category
-        <select name="category_id">
-          <option value="">Uncategorised</option>
-          {% for category in categories %}
-          <option value="{{ category.id }}">{{ category.name }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label>Unit price ({{ business.currency }})
-        <input type="number" name="unit_price" step="0.01" min="0.01" required>
-      </label>
-      <label>Quantity in stock
-        <input type="number" name="quantity_in_stock" min="0" value="0" required>
-      </label>
-      <label>Low-stock alert level
-        <input type="number" name="low_stock_threshold" min="0" value="5" required>
-      </label>
-      <button type="submit" class="btn btn-primary">Add product</button>
-    </form>
-    {% else %}
-    <p class="muted">Create a <a href="/categories">category</a> first — products are easier to manage and report on when grouped.</p>
-    {% endif %}
-  </section>
+<section class="card table-card">
+  {% if q or category_filter or status_filter %}
+  <div class="table-clear-bar">
+    <a href="/products" class="link-orange">Clear filters</a>
+  </div>
+  {% endif %}
 
-  <section class="card">
-    <h2>Your products</h2>
-    {% if products %}
-    <table class="table">
+  {% if products %}
+  <div class="table-wrap" id="products-table-view">
+    <table class="table products-table">
       <thead>
         <tr>
-          <th>Name</th><th>SKU</th><th>Category</th>
-          <th class="num">Price</th><th class="num">Stock</th><th>Status</th><th class="cell-actions">Actions</th>
+          <th>
+            <a href="/products?q={{ q | urlencode }}&category={{ category_filter }}&status={{ status_filter }}&sort={{ next_sort }}" class="sort-link">
+              Product <span>{{ '↓' if sort == 'name_desc' else '↑' }}</span>
+            </a>
+          </th>
+          <th>Category</th>
+          <th>Price</th>
+          <th>Stock</th>
+          <th>Status</th>
+          <th class="num">Actions</th>
         </tr>
       </thead>
       <tbody>
         {% for product in products %}
+        {% set stock_pct = ((product.quantity_in_stock / max_stock) * 100) | round(0) | int %}
+        {% set bar_cls = 'bar-danger' if product.quantity_in_stock == 0 else ('bar-warn' if product.quantity_in_stock <= product.low_stock_threshold else 'bar-ok') %}
+        {% set cat_tone = 'cat-tone-' ~ (product.category_id % 6) if product.category_id else 'cat-tone-none' %}
         <tr>
-          <td>{{ product.name }}</td>
-          <td class="muted">{{ product.sku or "—" }}</td>
-          <td class="muted">{{ product.category.name if product.category else "—" }}</td>
-          <td class="num">{{ '%.2f' % product.unit_price }}</td>
-          <td class="num">{{ product.quantity_in_stock }}</td>
           <td>
-            {% if product.quantity_in_stock == 0 %}
-            <span class="badge badge-danger">Out of stock</span>
-            {% elif product.quantity_in_stock <= product.low_stock_threshold %}
-            <span class="badge badge-warn">Low</span>
+            <div class="product-cell">
+              <span class="product-avatar {{ cat_tone }}">{{ product.name[:1] | upper }}</span>
+              <div class="product-meta">
+                <a href="/products/{{ product.id }}/edit" class="product-title">{{ product.name }}</a>
+                {% if product.sku %}<span class="product-sku muted">SKU: {{ product.sku }}</span>{% endif %}
+              </div>
+            </div>
+          </td>
+          <td>
+            {% if product.category %}
+            <span class="cat-pill {{ cat_tone }}">{{ product.category.name }}</span>
             {% else %}
-            <span class="badge badge-ok">In stock</span>
+            <span class="cat-pill cat-tone-none">Uncategorised</span>
             {% endif %}
           </td>
-          <td class="cell-actions">
-            <a class="btn btn-ghost btn-sm" href="/products/{{ product.id }}/edit">Edit</a>
-            <form method="post" action="/products/{{ product.id }}/delete" class="inline-form"
-                  onsubmit="return confirm('Delete this product?');">
-              <button type="submit" class="btn btn-ghost btn-sm btn-danger">Delete</button>
-            </form>
+          <td class="price-cell">{{ currency_sym }}{{ "{:,.2f}".format(product.unit_price) }}</td>
+          <td>
+            <div class="stock-cell">
+              <strong>{{ product.quantity_in_stock }}</strong>
+              <div class="stock-bar-track" aria-hidden="true">
+                <div class="stock-bar-fill {{ bar_cls }}" style="width: {{ [stock_pct, 6] | max if product.quantity_in_stock > 0 else 0 }}%"></div>
+              </div>
+            </div>
+          </td>
+          <td>
+            {% if product.quantity_in_stock == 0 %}
+            <span class="badge badge-danger"><span class="status-dot"></span> Out of stock</span>
+            {% elif product.quantity_in_stock <= product.low_stock_threshold %}
+            <span class="badge badge-warn"><span class="status-dot"></span> Low</span>
+            {% else %}
+            <span class="badge badge-ok"><span class="status-dot"></span> In stock</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="cell-actions cell-actions-end">
+              <a class="btn btn-ghost btn-sm" href="/products/{{ product.id }}/edit">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                Edit
+              </a>
+              <form method="post" action="/products/{{ product.id }}/delete" class="inline-form"
+                    onsubmit="return confirm('Delete this product?');">
+                {% include "_csrf.html" %}
+                <button type="submit" class="btn btn-ghost btn-sm btn-danger">
+                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                  Delete
+                </button>
+              </form>
+            </div>
           </td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
-    {% else %}
-    <p class="muted">No products yet. {% if not categories %}Add a category first.{% else %}Add your first one on the left.{% endif %}</p>
-    {% endif %}
-  </section>
-</div>
+  </div>
+
+  <div class="products-grid" id="products-grid-view">
+    {% for product in products %}
+    {% set stock_pct = ((product.quantity_in_stock / max_stock) * 100) | round(0) | int %}
+    {% set bar_cls = 'bar-danger' if product.quantity_in_stock == 0 else ('bar-warn' if product.quantity_in_stock <= product.low_stock_threshold else 'bar-ok') %}
+    {% set cat_tone = 'cat-tone-' ~ (product.category_id % 6) if product.category_id else 'cat-tone-none' %}
+    <article class="product-card">
+      <div class="product-card-top">
+        <div class="product-cell">
+          <span class="product-avatar {{ cat_tone }}">{{ product.name[:1] | upper }}</span>
+          <div class="product-meta">
+            <a href="/products/{{ product.id }}/edit" class="product-title">{{ product.name }}</a>
+            {% if product.sku %}<span class="product-sku muted">SKU: {{ product.sku }}</span>{% endif %}
+          </div>
+        </div>
+        {% if product.quantity_in_stock == 0 %}
+        <span class="badge badge-danger"><span class="status-dot"></span> Out of stock</span>
+        {% elif product.quantity_in_stock <= product.low_stock_threshold %}
+        <span class="badge badge-warn"><span class="status-dot"></span> Low</span>
+        {% else %}
+        <span class="badge badge-ok"><span class="status-dot"></span> In stock</span>
+        {% endif %}
+      </div>
+      <div class="product-card-mid">
+        <div>
+          <span class="muted">Category</span>
+          <strong>{{ product.category.name if product.category else 'Uncategorised' }}</strong>
+        </div>
+        <div>
+          <span class="muted">Price</span>
+          <strong>{{ currency_sym }}{{ "{:,.2f}".format(product.unit_price) }}</strong>
+        </div>
+        <div>
+          <span class="muted">Stock</span>
+          <strong>{{ product.quantity_in_stock }}</strong>
+        </div>
+      </div>
+      <div class="stock-bar-track" aria-hidden="true">
+        <div class="stock-bar-fill {{ bar_cls }}" style="width: {{ [stock_pct, 6] | max if product.quantity_in_stock > 0 else 0 }}%"></div>
+      </div>
+      <div class="cell-actions">
+        <a class="btn btn-ghost btn-sm" href="/products/{{ product.id }}/edit">Edit</a>
+        <form method="post" action="/products/{{ product.id }}/delete" class="inline-form"
+              onsubmit="return confirm('Delete this product?');">
+          {% include "_csrf.html" %}
+          <button type="submit" class="btn btn-ghost btn-sm btn-danger">Delete</button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+  <div class="table-foot">
+    <span class="muted">Showing {{ start_idx }}–{{ end_idx }} of {{ total_filtered }} product{{ 's' if total_filtered != 1 else '' }}</span>
+    <div class="row gap tight">
+      {% if page > 1 %}
+      <a class="btn btn-ghost btn-sm" href="/products?q={{ q | urlencode }}&category={{ category_filter }}&status={{ status_filter }}&sort={{ sort }}&page={{ page - 1 }}">Previous</a>
+      {% else %}
+      <span class="btn btn-ghost btn-sm btn-disabled" aria-disabled="true">Previous</span>
+      {% endif %}
+      {% if page < total_pages %}
+      <a class="btn btn-ghost btn-sm" href="/products?q={{ q | urlencode }}&category={{ category_filter }}&status={{ status_filter }}&sort={{ sort }}&page={{ page + 1 }}">Next</a>
+      {% else %}
+      <span class="btn btn-ghost btn-sm btn-disabled" aria-disabled="true">Next</span>
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p class="muted">
+      {% if q or category_filter or status_filter %}
+      No products match your current filters.
+      {% else %}
+      No products yet. Add your first product to start tracking stock.
+      {% endif %}
+    </p>
+    <a href="/products/new" class="btn btn-primary btn-sm">+ Add product</a>
+  </div>
+  {% endif %}
+</section>
 {% endblock %}

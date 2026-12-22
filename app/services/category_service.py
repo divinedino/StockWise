@@ -5,10 +5,13 @@ every lookup below filters on business_id. That filter is the whole tenant
 isolation story for this table.
 """
 
-from sqlalchemy import select
+from decimal import Decimal
+
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..models.category import Category
+from ..models.product import Product
 
 
 class CategoryError(ValueError):
@@ -23,6 +26,77 @@ def list_categories(db: Session, business_id: int) -> list[Category]:
             .order_by(Category.name)
         )
     )
+
+
+def list_categories_with_stats(
+    db: Session,
+    business_id: int,
+    search: str | None = None,
+    sort: str = "name_asc",
+) -> list[dict]:
+    """Return categories with product count and inventory valuation."""
+    stmt = (
+        select(
+            Category,
+            func.count(Product.id).label("product_count"),
+            func.coalesce(func.sum(Product.quantity_in_stock * Product.unit_price), 0).label("stock_value"),
+        )
+        .outerjoin(Product, Product.category_id == Category.id)
+        .where(Category.business_id == business_id)
+        .group_by(Category.id)
+    )
+    if search:
+        term = f"%{search.strip()}%"
+        stmt = stmt.where(or_(Category.name.ilike(term), Category.description.ilike(term)))
+
+    if sort == "name_desc":
+        stmt = stmt.order_by(Category.name.desc())
+    elif sort == "most_products":
+        stmt = stmt.order_by(func.count(Product.id).desc(), Category.name.asc())
+    else:
+        stmt = stmt.order_by(Category.name.asc())
+
+    rows = db.execute(stmt).all()
+    return [
+        {
+            "category": row[0],
+            "product_count": int(row[1] or 0),
+            "stock_value": Decimal(row[2] or 0),
+        }
+        for row in rows
+    ]
+
+
+def category_summary(db: Session, business_id: int) -> dict:
+    """KPI summary for the categories page."""
+    all_rows = list_categories_with_stats(db, business_id, sort="most_products")
+    total_categories = len(all_rows)
+    active_categories = sum(1 for r in all_rows if r["product_count"] > 0)
+    categorized_products = sum(r["product_count"] for r in all_rows)
+    uncategorized_products = (
+        db.scalar(
+            select(func.count())
+            .select_from(Product)
+            .where(Product.business_id == business_id, Product.category_id.is_(None))
+        )
+        or 0
+    )
+    with_value = sorted(
+        [r for r in all_rows if r["stock_value"] > 0],
+        key=lambda r: r["stock_value"],
+        reverse=True,
+    )
+    is_tie = len(with_value) >= 2 and with_value[0]["stock_value"] == with_value[1]["stock_value"]
+    top = with_value[0] if with_value and not is_tie else None
+    return {
+        "total_categories": total_categories,
+        "active_categories": active_categories,
+        "categorized_products": categorized_products,
+        "uncategorized_products": int(uncategorized_products),
+        "top_name": top["category"].name if top else "-",
+        "top_products": top["product_count"] if top else 0,
+        "top_value": top["stock_value"] if top else Decimal("0.00"),
+    }
 
 
 def count_categories(db: Session, business_id: int) -> int:

@@ -1,5 +1,6 @@
 """Jinja2 environment and a render helper that injects shared context."""
 
+import secrets
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,8 @@ templates = Jinja2Templates(directory=str(_TEMPLATE_DIR))
 
 
 def render(request: Request, name: str, user: User | None = None, **context: Any):
-    """Render a template with app settings, current user and flash message."""
+    """Render a template with app settings, current user, CSRF token and flash."""
+    csrf_token = request.session.setdefault("csrf_token", secrets.token_hex(16))
     flash = request.session.pop("flash", None)
     return templates.TemplateResponse(
         request,
@@ -23,7 +25,9 @@ def render(request: Request, name: str, user: User | None = None, **context: Any
         {
             "app_name": settings.app_name,
             "current_user": user,
+            "csrf_token": csrf_token,
             "flash": flash,
+            "notification_count": getattr(request.state, "notification_count", 0),
             **context,
         },
     )

@@ -11,6 +11,7 @@
 <section class="card form-card form-card-wide">
   {% if products %}
   <form method="post" action="/sales/new" class="stack" id="sale-form">
+    {% include "_csrf.html" %}
     <div id="sale-lines">
       <div class="sale-line row gap">
         <select name="product_id" class="sale-product" required>

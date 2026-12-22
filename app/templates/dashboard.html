@@ -1,70 +1,381 @@
 {% extends "base.html" %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
+{% set store_name = business.name if business.name and business.name|lower != 'nil' else 'My Store' %}
+{% set currency_sym = '₦' if business.currency == 'NGN' else business.currency ~ ' ' %}
+{% set selected_days = days | default(30) %}
+
 <header class="page-head">
   <div>
-    <h1>{{ business.name }}</h1>
-    <p class="muted">Welcome back, {{ current_user.full_name }}.</p>
+    <h1>Dashboard</h1>
+    <p class="muted">Live inventory, sales performance, and stock alerts for {{ store_name }}.</p>
+  </div>
+  <div class="row gap">
+    <span class="period-pill">
+      {% if selected_days == 365 %}Last 1 Year{% else %}Last {{ selected_days }} Days{% endif %}
+    </span>
   </div>
 </header>
 
-<section class="grid grid-4">
-  <div class="card stat"><span class="stat-label">Products</span><span class="stat-value">{{ product_count }}</span><span class="stat-hint"><a href="/products">Manage</a></span></div>
-  <div class="card stat"><span class="stat-label">Categories</span><span class="stat-value">{{ category_count }}</span><span class="stat-hint"><a href="/categories">Manage</a></span></div>
-  <div class="card stat"><span class="stat-label">Low stock</span><span class="stat-value">{{ low_stock_count }}</span><span class="stat-hint"><a href="/products">Review</a></span></div>
-  <div class="card stat"><span class="stat-label">Sales today</span><span class="stat-value">{{ sales_today }}</span><span class="stat-hint"><a href="/sales/new">Record</a></span></div>
-  <div class="card stat"><span class="stat-label">Revenue today ({{ business.currency }})</span><span class="stat-value">{{ revenue_today }}</span><span class="stat-hint"><a href="/sales">History</a></span></div>
+<section class="grid dashboard-kpis">
+  <a href="/sales" class="kpi-dark kpi-orange">
+    <div class="kpi-head">
+      <span class="kpi-icon kpi-icon-orange">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+      </span>
+      <span class="kpi-label">Revenue Today</span>
+    </div>
+    <div class="kpi-main">
+      <span class="kpi-value-group"><span class="kpi-currency">{{ currency_sym }}</span><span class="stat-value">{{ revenue_today }}</span></span>
+      {% if revenue_today | replace(',', '') | float > 0 %}<svg class="kpi-spark" viewBox="0 0 64 24" fill="none"><path d="M2 18 L14 14 L24 19 L36 9 L48 13 L62 4" stroke="#f97316" stroke-width="2.2" stroke-linecap="round"/></svg>{% endif %}
+    </div>
+    <div class="kpi-foot">
+      <span class="kpi-trend kpi-trend-{{ revenue_trend.tone }}">{{ revenue_trend.text }}</span>
+      <span class="kpi-sub">Sales →</span>
+    </div>
+  </a>
+
+  <a href="/products" class="kpi-dark kpi-blue">
+    <div class="kpi-head">
+      <span class="kpi-icon kpi-icon-blue">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="5" rx="1"/><path d="M4 9v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"/><path d="M10 13h4"/></svg>
+      </span>
+      <span class="kpi-label">Products</span>
+    </div>
+    <div class="kpi-main">
+      <span class="stat-value">{{ product_count }}</span>
+    </div>
+    <div class="kpi-foot">
+      <span class="kpi-trend kpi-trend-{{ products_trend.tone }}">{{ products_trend.text }}</span>
+      <span class="kpi-sub">Catalog →</span>
+    </div>
+  </a>
+
+  <a href="/products" class="kpi-dark kpi-violet">
+    <div class="kpi-head">
+      <span class="kpi-icon kpi-icon-violet">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      </span>
+      <span class="kpi-label">Low Stock</span>
+    </div>
+    <div class="kpi-main">
+      <span class="stat-value">{{ low_stock_count }}</span>
+      {% if low_stock_count > 0 %}<svg class="kpi-spark" viewBox="0 0 64 24" fill="none"><path d="M2 10 L14 14 L26 8 L38 17 L50 12 L62 15" stroke="#a78bfa" stroke-width="2.2" stroke-linecap="round"/></svg>{% endif %}
+    </div>
+    <div class="kpi-foot">
+      <span class="kpi-trend kpi-trend-{{ low_stock_trend.tone }}">{{ low_stock_trend.text }}</span>
+      <span class="kpi-sub">Review →</span>
+    </div>
+  </a>
+
+  <a href="/categories" class="kpi-dark kpi-green">
+    <div class="kpi-head">
+      <span class="kpi-icon kpi-icon-green">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>
+      </span>
+      <span class="kpi-label">Categories</span>
+    </div>
+    <div class="kpi-main">
+      <span class="stat-value">{{ category_count }}</span>
+    </div>
+    <div class="kpi-foot">
+      <span class="kpi-trend kpi-trend-{{ categories_trend.tone }}">{{ categories_trend.text }}</span>
+      <span class="kpi-sub">Organize →</span>
+    </div>
+  </a>
+
+  <a href="/sales/new" class="kpi-dark kpi-teal">
+    <div class="kpi-head">
+      <span class="kpi-icon kpi-icon-teal">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+      </span>
+      <span class="kpi-label">Sales Today</span>
+    </div>
+    <div class="kpi-main">
+      <span class="stat-value">{{ sales_today }}</span>
+      {% if sales_today > 0 %}<svg class="kpi-spark" viewBox="0 0 64 24" fill="none"><path d="M2 18 L15 16 L28 12 L40 13 L52 6 L62 8" stroke="#2dd4bf" stroke-width="2.2" stroke-linecap="round"/></svg>{% endif %}
+    </div>
+    <div class="kpi-foot">
+      <span class="kpi-trend kpi-trend-{{ sales_trend.tone }}">{{ sales_trend.text }}</span>
+      <span class="kpi-sub">New sale →</span>
+    </div>
+  </a>
 </section>
 
-<section class="grid grid-side">
-  <div class="card">
-    <h2>Needs restocking</h2>
-    {% if low_stock_items %}
-    <table class="table">
-      <thead><tr><th>Product</th><th class="num">Stock</th><th class="cell-actions">Restock</th></tr></thead>
-      <tbody>
-        {% for product in low_stock_items %}
-        <tr>
-          <td><a href="/products/{{ product.id }}/edit">{{ product.name }}</a></td>
-          <td class="num"><span class="badge {% if product.quantity_in_stock == 0 %}badge-danger{% else %}badge-warn{% endif %}">
-            {{ product.quantity_in_stock }} / {{ product.low_stock_threshold }}</span></td>
-          <td class="cell-actions">
-            <form method="post" action="/products/{{ product.id }}/restock" class="inline-form row gap tight">
-              <input type="number" name="quantity" min="1" value="10" class="restock-qty" required>
-              <button type="submit" class="btn btn-ghost btn-sm">Add</button>
-            </form>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+<section class="grid dashboard-grid">
+  <div class="card dashboard-col-7">
+    <div class="card-head">
+      <div class="row gap">
+        <span class="title-dot"></span>
+        <h2>Revenue Overview</h2>
+      </div>
+      <div class="range-pills">
+        <a href="/dashboard?days=7" class="range-pill {% if selected_days == 7 %}active{% endif %}">7D</a>
+        <a href="/dashboard?days=30" class="range-pill {% if selected_days == 30 %}active{% endif %}">30D</a>
+        <a href="/dashboard?days=90" class="range-pill {% if selected_days == 90 %}active{% endif %}">90D</a>
+        <a href="/dashboard?days=365" class="range-pill {% if selected_days == 365 %}active{% endif %}">1Y</a>
+      </div>
+    </div>
+    {% if revenue_chart %}
+    <div id="dash-revenue-trend" class="chart chart-short"></div>
     {% else %}
-    <p class="muted">Nothing is running low. Keep selling.</p>
+    <div class="empty-state">
+      {% if top_products %}
+      <p class="muted">No sales recorded in this period. Record a sale to see revenue trends.</p>
+      {% else %}
+      <p class="muted">No sales yet. Record your first sale to see revenue trends.</p>
+      {% endif %}
+      <a href="/sales/new" class="btn btn-primary btn-sm">Record Sale</a>
+    </div>
     {% endif %}
   </div>
 
-  <div class="card">
-    <h2>Recent activity</h2>
+  <div class="card health-card dashboard-col-5 {% if product_count < 3 %}health-card-sparse{% endif %}">
+    <div class="card-head">
+      <h2>Catalog Health</h2>
+      <a href="/products" class="muted">View Details →</a>
+    </div>
+
+    {% set pct = stock_health_pct | default(100) %}
+    {% set dash_len = (pct * 2.513) | round(1) %}
+    <div class="health-ring-row">
+      <div class="donut-wrap">
+        <svg viewBox="0 0 100 100" class="donut-svg">
+          <circle cx="50" cy="50" r="40" fill="none" class="donut-track" stroke-width="10"/>
+          <circle cx="50" cy="50" r="40" fill="none" class="donut-fill" stroke-width="10"
+                  stroke-dasharray="{{ dash_len }} 251.3" stroke-linecap="round"
+                  transform="rotate(-90 50 50)"/>
+        </svg>
+        <div class="donut-center">
+          <strong>{{ pct }}%</strong>
+          <span>Healthy</span>
+        </div>
+      </div>
+
+      <ul class="health-legend">
+        <li><span class="dot dot-ok"></span><span>In Stock</span><strong>{{ healthy_count | default(product_count) }}</strong></li>
+        <li><span class="dot dot-warn"></span><span>Low Stock</span><strong>{{ low_stock_count }}</strong></li>
+        <li><span class="dot dot-danger"></span><span>Out of Stock</span><strong>{{ out_of_stock_count | default(0) }}</strong></li>
+      </ul>
+    </div>
+
+    <div class="health-metrics">
+      <div class="health-metric">
+        <span class="muted">Categories in use</span>
+        <strong>{{ categories_used_count | default(0) }} / {{ category_count }}</strong>
+      </div>
+      <div class="health-metric">
+        <span class="muted">Best seller</span>
+        <strong class="health-metric-truncate">{{ top_products[0][1] if top_products else "—" }}</strong>
+      </div>
+    </div>
+
+    <div class="health-banner {% if low_stock_count > 0 %}banner-warn{% elif product_count < 3 %}banner-neutral{% else %}banner-ok{% endif %}">
+      {% if low_stock_count == 0 %}
+      {% if product_count < 3 %}
+      <strong>Starting to build your catalog</strong>
+      <span>Add more products to get a clearer health picture.</span>
+      {% else %}
+      <strong>Your catalog is in great shape!</strong>
+      <span>All products are above their restock threshold.</span>
+      {% endif %}
+      {% else %}
+      <strong>{{ low_stock_count }} item{{ 's' if low_stock_count != 1 else '' }} running low</strong>
+      <span>Review and restock below before they run out.</span>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="grid dashboard-grid dashboard-thirds">
+  <div class="card dashboard-col-4">
+    <div class="card-head">
+      <h2>Recent Activity</h2>
+      <a href="/movements" class="link-orange">View All →</a>
+    </div>
     {% if recent_movements %}
-    <table class="table">
-      <thead><tr><th>When</th><th>Product</th><th>Change</th><th>Reason</th></tr></thead>
-      <tbody>
-        {% for movement in recent_movements %}
-        <tr>
-          <td class="muted">{{ movement.created_at.strftime("%d %b, %H:%M") }}</td>
-          <td>{{ movement.product.name if movement.product else "—" }}</td>
-          <td class="num {{ 'delta-neg' if movement.quantity_delta < 0 else 'delta-pos' }}">
-            {{ '+' if movement.quantity_delta > 0 else '' }}{{ movement.quantity_delta }}
-          </td>
-          <td>{{ movement.reason | capitalize }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    <p class="muted"><a href="/movements">Full stock activity</a></p>
+    <ul class="activity-list">
+      {% for movement in recent_movements %}
+      {% set target_url = '/sales/' ~ movement.reference_id if movement.reason == 'sale' and movement.reference_id else '/products/' ~ movement.product_id ~ '/edit' %}
+      <li>
+        <span class="act-dot {{ 'act-neg' if movement.quantity_delta < 0 else 'act-pos' }}"></span>
+        <div class="act-body">
+          {% if movement.product %}
+          <a href="{{ target_url }}" class="act-title">{{ movement.product.name }}</a>
+          {% else %}
+          <strong>Product</strong>
+          {% endif %}
+          <span class="act-meta">
+            {{ movement.reason | capitalize }} ·
+            <span class="{{ 'delta-neg' if movement.quantity_delta < 0 else 'delta-pos' }}">{{ '+' if movement.quantity_delta > 0 else '' }}{{ movement.quantity_delta }}</span>
+            {% if movement.product and movement.product.quantity_in_stock <= movement.product.low_stock_threshold %}
+            · <span class="act-alert">Low stock</span>
+            {% endif %}
+          </span>
+        </div>
+        <span class="act-time">{{ movement.created_at.strftime("%d %b, %H:%M") }}</span>
+      </li>
+      {% endfor %}
+    </ul>
     {% else %}
-    <p class="muted">No stock movements yet. Products, restocks and sales will appear here.</p>
+    <div class="empty-state">
+      <p class="muted">No stock movements yet. Products, restocks and sales will appear here.</p>
+      <a href="/products/new" class="btn btn-ghost btn-sm">+ Add Product</a>
+    </div>
     {% endif %}
   </div>
+
+  <div class="card dashboard-col-4">
+    <div class="card-head">
+      <h2>Top Products</h2>
+      <a href="/reports" class="link-orange">View All →</a>
+    </div>
+    {% if top_products %}
+    <ul class="top-list">
+      {% for product_id, name, units, revenue in top_products %}
+      {% set share_pct = ((revenue | float / top_product_max_rev) * 100) | round(0) if top_product_max_rev else 0 %}
+      <li class="top-item">
+        <div class="top-row">
+          <span class="rank-badge">{{ loop.index }}</span>
+          <a href="/products/{{ product_id }}/edit" class="top-name">{{ name }}</a>
+          <span class="top-units muted">{{ units }} sold</span>
+          <span class="badge badge-ok">{{ currency_sym }}{{ "{:,.0f}".format(revenue) }}</span>
+        </div>
+        <div class="top-bar-track" aria-hidden="true">
+          <div class="top-bar-fill" style="width: {{ share_pct }}%"></div>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty-state">
+      <p class="muted">Record your first sale to rank top-selling products.</p>
+      <a href="/sales/new" class="btn btn-primary btn-sm">+ Record Sale</a>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="card cta-dark dashboard-col-4">
+    <div>
+      <h2>Want to predict demand?</h2>
+      <p class="cta-copy">Use our ML demand forecasting tools to plan restocks ahead with confidence.</p>
+    </div>
+    <div class="cta-foot">
+      <a href="/forecast" class="btn btn-primary">Try Forecasting →</a>
+      <svg class="cta-bars" viewBox="0 0 80 48" fill="none" aria-hidden="true">
+        <rect x="6" y="30" width="12" height="16" rx="2" fill="#27272a"/>
+        <rect x="24" y="22" width="12" height="24" rx="2" fill="#ea580c" opacity=".65"/>
+        <rect x="42" y="14" width="12" height="32" rx="2" fill="#f97316" opacity=".85"/>
+        <rect x="60" y="6" width="12" height="40" rx="2" fill="#fb923c"/>
+      </svg>
+    </div>
+  </div>
 </section>
+
+<section class="grid dashboard-grid">
+  <div class="card dashboard-col-7">
+    <div class="card-head">
+      <div class="row gap">
+        <h2>Needs restocking</h2>
+        {% if low_stock_count > 0 %}
+        <span class="badge badge-warn">{{ low_stock_count }} alert{{ 's' if low_stock_count != 1 else '' }}</span>
+        {% endif %}
+      </div>
+      <a href="/products" class="link-orange">All products →</a>
+    </div>
+    {% if low_stock_items %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Product</th><th>Category</th><th class="num">Stock</th><th class="cell-actions">Restock</th></tr></thead>
+        <tbody>
+          {% for product in low_stock_items %}
+          {% set suggested_qty = [10, (product.low_stock_threshold * 2 - product.quantity_in_stock)] | max %}
+          <tr>
+            <td><a href="/products/{{ product.id }}/edit">{{ product.name }}</a></td>
+            <td class="muted">{{ product.category.name if product.category else "Uncategorised" }}</td>
+            <td class="num"><span class="badge {% if product.quantity_in_stock == 0 %}badge-danger{% elif product.quantity_in_stock <= product.low_stock_threshold %}badge-warn{% else %}badge-neutral{% endif %}">
+              {{ product.quantity_in_stock }} / {{ product.low_stock_threshold }}</span></td>
+            <td class="cell-actions">
+              <form method="post" action="/products/{{ product.id }}/restock" class="inline-form row gap tight">
+                {% include "_csrf.html" %}
+                <input type="number" name="quantity" min="1" value="{{ suggested_qty }}" class="restock-qty" aria-label="Restock quantity for {{ product.name }}" required>
+                <button type="submit" class="btn btn-ghost btn-sm">Add</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <p class="muted">No products are below their low-stock threshold.</p>
+      <a href="/products/new" class="btn btn-ghost btn-sm">+ Add Product</a>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="card dashboard-col-5">
+    <div class="card-head">
+      <h2>Inventory Insights</h2>
+      <a href="/reports" class="link-orange">Reports →</a>
+    </div>
+    <div class="insights-grid">
+      <div class="insight-box">
+        <span class="muted">Total Stock Units</span>
+        <strong>{{ total_stock_units | default(0) }}</strong>
+      </div>
+      <div class="insight-box">
+        <span class="muted">Stock Valuation</span>
+        <strong>{{ currency_sym }}{{ inventory_value | default('0.00') }}</strong>
+      </div>
+      <div class="insight-box">
+        <span class="muted">Avg Stock / SKU</span>
+        <strong>{{ avg_stock_per_sku | default(0) }}</strong>
+      </div>
+      <div class="insight-box">
+        <span class="muted">Restock Deficit</span>
+        <strong>{{ restock_units_needed | default(0) }} units</strong>
+      </div>
+    </div>
+    <p class="muted insight-note">
+      {% if low_stock_count > 0 %}
+      {{ low_stock_count }} SKU{{ 's' if low_stock_count != 1 else '' }} need restocking ({{ out_of_stock_count | default(0) }} out of stock).
+      {% else %}
+      All {{ product_count }} SKU{{ 's' if product_count != 1 else '' }} are well-stocked across {{ categories_used_count | default(0) }} of {{ category_count }} categor{{ 'ies' if category_count != 1 else 'y' }}.
+      {% endif %}
+    </p>
+  </div>
+</section>
+
+{% if revenue_chart %}
+<script src="/static/js/plotly.min.js"></script>
+<script>
+  (function () {
+    const el = document.getElementById("dash-revenue-trend");
+    if (!el || typeof Plotly === "undefined") return;
+    const baseFig = JSON.parse({{ revenue_chart | tojson }});
+    function renderDashChart() {
+      const isDark = document.documentElement.dataset.theme === "dark";
+      const fig = JSON.parse(JSON.stringify(baseFig));
+      const fontColor = isDark ? "#edf3ef" : "#292524";
+      fig.layout.font = Object.assign({}, fig.layout.font, { color: fontColor });
+      const grid = isDark ? "rgba(255,255,255,0.08)" : "rgba(41,37,36,0.08)";
+      if (fig.layout.xaxis) {
+        fig.layout.xaxis.gridcolor = grid;
+        fig.layout.xaxis.color = fontColor;
+        fig.layout.xaxis.tickfont = Object.assign({}, fig.layout.xaxis.tickfont, { color: fontColor });
+      }
+      if (fig.layout.yaxis) {
+        fig.layout.yaxis.gridcolor = grid;
+        fig.layout.yaxis.color = fontColor;
+        fig.layout.yaxis.tickfont = Object.assign({}, fig.layout.yaxis.tickfont, { color: fontColor });
+      }
+      Plotly.react(el, fig.data, fig.layout, {responsive: true, displayModeBar: false});
+    }
+    renderDashChart();
+    window.addEventListener("stockwise:theme-change", renderDashChart);
+  })();
+</script>
+{% endif %}
 {% endblock %}

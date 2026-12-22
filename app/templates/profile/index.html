@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+{% block title %}Profile{% endblock %}
+{% block content %}
+{% set store_name = business.name if business.name and business.name|lower != 'nil' else 'My Store' %}
+
+<div class="profile-layout">
+<header class="page-head profile-page-head">
+  <div>
+    <h1>Profile</h1>
+    <p class="muted">Manage your personal information, workspace settings, and preferences.</p>
+  </div>
+  <div class="row gap wrap">
+    <span class="cat-pill {{ 'cat-tone-2' if role == 'owner' else 'cat-tone-1' }}">{{ role | capitalize }} · {{ store_name }}</span>
+  </div>
+</header>
+
+<section class="card profile-hero">
+  <div class="profile-avatar-block">
+    <label for="avatar-file-input" class="profile-avatar-wrap" title="Change profile picture">
+      {% if current_user.avatar_url %}
+      <img src="{{ current_user.avatar_url }}" alt="{{ current_user.full_name }}" class="profile-avatar-lg">
+      {% else %}
+      <span class="profile-avatar-lg profile-avatar-fallback">{{ current_user.full_name[:1] | upper }}</span>
+      {% endif %}
+      <span class="profile-cam-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+      </span>
+    </label>
+    <div class="profile-identity">
+      <h2>{{ current_user.full_name }}</h2>
+      <p class="muted">{{ current_user.email }}</p>
+      <p class="muted profile-since">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        Member since {{ current_user.created_at.strftime("%d %b %Y") }}
+      </p>
+    </div>
+  </div>
+
+  <div class="profile-avatar-actions">
+    <form method="post" action="/profile/avatar" enctype="multipart/form-data" id="avatar-upload-form" class="row gap wrap">
+      {% include "_csrf.html" %}
+      <label class="btn btn-outline-accent btn-sm profile-upload-btn">
+        <input type="file" id="avatar-file-input" name="avatar" accept="image/png,image/jpeg,image/webp,image/gif" onchange="if (this.files.length) this.form.submit()" hidden>
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Upload photo
+      </label>
+    </form>
+    {% if current_user.avatar_url %}
+    <form method="post" action="/profile/avatar/remove" class="inline-form">
+      {% include "_csrf.html" %}
+      <button type="submit" class="btn btn-ghost btn-sm btn-danger">Remove</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+
+<div class="grid grid-2 profile-grid">
+  <section class="card profile-card">
+    <div class="card-head">
+      <div>
+        <h2>Personal information</h2>
+        <p class="muted report-sub">Update your display name and login email.</p>
+      </div>
+    </div>
+    <form method="post" action="/profile" class="stack profile-card-form">
+      {% include "_csrf.html" %}
+      <label>Full name
+        <input type="text" name="full_name" value="{{ current_user.full_name }}" minlength="2" maxlength="255" required>
+      </label>
+      <label>Email address
+        <input type="email" name="email" value="{{ current_user.email }}" required>
+      </label>
+      <div class="settings-actions">
+        <button type="submit" class="btn btn-primary btn-sm">Save changes</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card profile-card">
+    <div class="card-head">
+      <div>
+        <h2>Change password</h2>
+        <p class="muted report-sub">Use at least 8 characters for a strong password.</p>
+      </div>
+    </div>
+    <form method="post" action="/profile/password" class="stack profile-card-form">
+      {% include "_csrf.html" %}
+      <label>Current password
+        <div class="password-wrap">
+          <input type="password" name="current_password" required autocomplete="current-password">
+          <button type="button" class="password-toggle" aria-label="Show password" title="Show password">
+            <svg class="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+          </button>
+        </div>
+      </label>
+      <label>New password
+        <div class="password-wrap">
+          <input type="password" name="new_password" minlength="8" required autocomplete="new-password">
+          <button type="button" class="password-toggle" aria-label="Show password" title="Show password">
+            <svg class="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+          </button>
+        </div>
+      </label>
+      <label>Confirm new password
+        <div class="password-wrap">
+          <input type="password" name="password_confirm" minlength="8" required autocomplete="new-password">
+          <button type="button" class="password-toggle" aria-label="Show password" title="Show password">
+            <svg class="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+          </button>
+        </div>
+      </label>
+      <div class="settings-actions">
+        <button type="submit" class="btn btn-outline-accent btn-sm">Update password</button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<div class="grid grid-2 profile-grid">
+  <section class="card profile-card profile-workspace-card">
+    <div class="card-head">
+      <div>
+        <h2>Workspace &amp; store settings</h2>
+        <p class="muted report-sub">Configure your active store and manage workspace memberships.</p>
+      </div>
+    </div>
+
+    {% if role == 'owner' %}
+    <form method="post" action="/profile/store" class="stack profile-card-form">
+      {% include "_csrf.html" %}
+      <div class="settings-fields">
+        <label>Store name
+          <input type="text" name="business_name" value="{{ store_name }}" minlength="2" maxlength="255" required>
+        </label>
+        <label>Currency
+          <select name="currency">
+            {% for cur in currencies %}
+            <option value="{{ cur }}" {% if business.currency == cur %}selected{% endif %}>{{ cur }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <div class="settings-actions">
+        <button type="submit" class="btn btn-primary btn-sm">Save store settings</button>
+      </div>
+    </form>
+    {% else %}
+    <p class="muted profile-workspace-notice">Only workspace owners can edit store name and currency.</p>
+    {% endif %}
+
+    {% if workspaces %}
+    <div class="workspace-list">
+      <div class="workspace-list-label muted">Your workspaces</div>
+      {% for membership, ws in workspaces %}
+      <div class="workspace-row">
+        <div>
+          <strong>{{ ws.name if ws.name and ws.name|lower != 'nil' else 'My Store' }}</strong>
+          <span class="muted">· {{ membership.role | capitalize }}</span>
+        </div>
+        <div class="row gap tight">
+          {% if ws.id == business.id %}
+          {% if (workspaces | length) > 1 %}
+          <span class="badge badge-ok">Active</span>
+          {% endif %}
+          {% else %}
+          <form method="post" action="/profile/switch" class="inline-form">
+            {% include "_csrf.html" %}
+            <input type="hidden" name="business_id" value="{{ ws.id }}">
+            <button type="submit" class="btn btn-ghost btn-sm">Switch</button>
+          </form>
+          {% endif %}
+          {% if (workspaces | length) > 1 %}
+          <form method="post" action="/profile/leave" class="inline-form" onsubmit="return confirm('Leave this workspace?');">
+            {% include "_csrf.html" %}
+            <input type="hidden" name="membership_id" value="{{ membership.id }}">
+            <button type="submit" class="btn btn-ghost btn-sm btn-danger">Leave</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="card profile-card profile-preferences-card">
+    <div class="card-head">
+      <div>
+        <h2>Appearance &amp; preferences</h2>
+        <p class="muted report-sub">Choose your theme and default analytics window.</p>
+      </div>
+    </div>
+    <div class="stack profile-card-content">
+      <label>Theme
+        <select id="profile-theme-select">
+          <option value="system">System default</option>
+          <option value="light">Light (Cream &amp; Forest)</option>
+          <option value="dark">Dark (Deep Forest)</option>
+        </select>
+      </label>
+      <form method="post" action="/profile/preferences" class="stack profile-card-form">
+        {% include "_csrf.html" %}
+        <label>Default dashboard &amp; report period
+          <select name="default_days">
+            <option value="7" {% if default_days == 7 %}selected{% endif %}>Last 7 days</option>
+            <option value="30" {% if default_days == 30 %}selected{% endif %}>Last 30 days</option>
+            <option value="90" {% if default_days == 90 %}selected{% endif %}>Last 90 days</option>
+            <option value="365" {% if default_days == 365 %}selected{% endif %}>Last 1 year</option>
+          </select>
+        </label>
+        <div class="settings-actions">
+          <button type="submit" class="btn btn-ghost btn-sm">Save preferences</button>
+        </div>
+      </form>
+    </div>
+  </section>
+</div>
+
+<div class="grid grid-2 profile-grid">
+  <section class="card profile-card profile-summary-card">
+    <div class="card-head">
+      <div>
+        <h2>Account &amp; activity summary</h2>
+        <p class="muted report-sub">Overview of your active store and records.</p>
+      </div>
+    </div>
+    <div class="profile-stats-grid">
+      <a href="/products" class="insight-box profile-stat-link">
+        <span class="muted">Products</span>
+        <strong>{{ product_count }}</strong>
+      </a>
+      <a href="/sales" class="insight-box profile-stat-link">
+        <span class="muted">Sales</span>
+        <strong>{{ sale_count }}</strong>
+      </a>
+      <a href="/movements" class="insight-box profile-stat-link">
+        <span class="muted">Stock movements</span>
+        <strong>{{ movement_count }}</strong>
+      </a>
+    </div>
+  </section>
+
+  <section class="card profile-card profile-actions-card">
+    <div class="card-head">
+      <div>
+        <h2>Account actions</h2>
+        <p class="muted report-sub">Manage your current session and team access.</p>
+      </div>
+    </div>
+    <div class="row gap wrap">
+      <a href="/?home=1" class="btn btn-ghost btn-sm">View homepage</a>
+      <a href="/members" class="btn btn-ghost btn-sm">Manage team</a>
+      <a href="/movements" class="btn btn-ghost btn-sm">View activity log</a>
+      <form method="post" action="/logout" class="inline-form">
+        {% include "_csrf.html" %}
+        <button type="submit" class="btn btn-ghost btn-sm btn-danger">Sign out</button>
+      </form>
+    </div>
+  </section>
+</div>
+</div>
+
+<script>
+  (function () {
+    const sel = document.getElementById("profile-theme-select");
+    if (!sel) return;
+    const saved = localStorage.getItem("stockwise-theme");
+    sel.value = saved || "system";
+    sel.addEventListener("change", () => {
+      const preference = sel.value;
+      const theme = preference === "system"
+        ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+        : preference;
+      if (preference === "system") {
+        localStorage.removeItem("stockwise-theme");
+      } else {
+        localStorage.setItem("stockwise-theme", preference);
+      }
+      document.documentElement.dataset.theme = theme;
+      window.dispatchEvent(new CustomEvent("stockwise:theme-change", {
+        detail: { theme, preference },
+      }));
+    });
+    window.addEventListener("stockwise:theme-change", (event) => {
+      const preference = event.detail && event.detail.preference;
+      if (preference === "system" || preference === "light" || preference === "dark") {
+        sel.value = preference;
+      }
+    });
+  })();
+</script>
+{% endblock %}

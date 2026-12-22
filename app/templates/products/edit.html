@@ -4,6 +4,7 @@
 <section class="card form-card">
   <h1>Edit product</h1>
   <form method="post" action="/products/{{ product.id }}/edit" class="stack">
+    {% include "_csrf.html" %}
     <label>Name
       <input type="text" name="name" value="{{ product.name }}" minlength="2" maxlength="255" required autofocus>
     </label>

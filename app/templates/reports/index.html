@@ -1,54 +1,196 @@
 {% extends "base.html" %}
 {% block title %}Reports{% endblock %}
 {% block content %}
+{% set store_name = business.name if business.name and business.name|lower != 'nil' else 'My Store' %}
+{% set currency_sym = '₦' if business.currency == 'NGN' else business.currency ~ ' ' %}
+
 <header class="page-head">
   <div>
     <h1>Reports</h1>
-    <p class="muted">How {{ business.name }}'s sales are trending.</p>
+    <p class="muted">How {{ store_name }}'s sales are trending.</p>
+  </div>
+  <div class="row gap wrap no-print">
+    <form method="get" action="/reports" class="inline-form">
+      <select name="days" aria-label="Report period" class="period-select" onchange="this.form.submit()">
+        <option value="7" {% if days == 7 %}selected{% endif %}>Last 7 days</option>
+        <option value="30" {% if days == 30 %}selected{% endif %}>Last 30 days ({{ range_label }})</option>
+        <option value="90" {% if days == 90 %}selected{% endif %}>Last 90 days</option>
+        <option value="365" {% if days == 365 %}selected{% endif %}>Last 1 year</option>
+      </select>
+    </form>
+    <a class="btn btn-ghost btn-sm" href="/reports/export?days={{ days }}">Export CSV</a>
+    <button type="button" class="btn btn-ghost btn-sm" onclick="window.print()">Print Report</button>
   </div>
 </header>
 
+<section class="grid reports-kpis">
+  <div class="kpi-light kpi-top-green">
+    <span class="kpi-label">Total Revenue</span>
+    <span class="stat-value">{{ currency_sym }}{{ "{:,.2f}".format(summary.total_revenue) }}</span>
+    {% if summary.revenue_trend.text %}
+    <span class="kpi-sub">
+      <span class="sales-trend-pill sales-trend-{{ summary.revenue_trend.tone }}">{{ summary.revenue_trend.text }}</span>
+    </span>
+    {% endif %}
+  </div>
+
+  <div class="kpi-light kpi-top-neutral">
+    <span class="kpi-label">Total Sales</span>
+    <span class="stat-value">{{ summary.sale_count }}</span>
+    {% if summary.sales_trend.text %}
+    <span class="kpi-sub">
+      <span class="sales-trend-pill sales-trend-{{ summary.sales_trend.tone }}">{{ summary.sales_trend.text }}</span>
+    </span>
+    {% endif %}
+  </div>
+
+  <div class="kpi-light kpi-top-amber">
+    <span class="kpi-label">Items Sold</span>
+    <span class="stat-value">{{ summary.units_sold }}</span>
+    {% if summary.units_trend.text %}
+    <span class="kpi-sub">
+      <span class="sales-trend-pill sales-trend-{{ summary.units_trend.tone }}">{{ summary.units_trend.text }}</span>
+    </span>
+    {% endif %}
+  </div>
+
+  <div class="kpi-light kpi-top-neutral">
+    <span class="kpi-label">Average Order Value</span>
+    <span class="stat-value">{{ currency_sym }}{{ "{:,.2f}".format(summary.avg_order_value) }}</span>
+    {% if summary.aov_trend.text %}
+    <span class="kpi-sub">
+      <span class="sales-trend-pill sales-trend-{{ summary.aov_trend.tone }}">{{ summary.aov_trend.text }}</span>
+    </span>
+    {% endif %}
+  </div>
+</section>
+
 <section class="card">
-  <div id="revenue-trend" class="chart"></div>
+  <div class="card-head">
+    <div>
+      <h2>Sales over time</h2>
+      <p class="muted report-sub">{{ range_label }}</p>
+    </div>
+    <span class="report-legend"><span class="title-dot"></span> Revenue ({{ currency_sym | trim }})</span>
+  </div>
+  <div id="revenue-trend" class="chart chart-short"></div>
 </section>
 
 <div class="grid grid-2">
   <section class="card">
+    <div class="card-head">
+      <h2>Top products by revenue</h2>
+    </div>
     <div id="top-products" class="chart chart-short"></div>
   </section>
   <section class="card">
+    <div class="card-head">
+      <h2>Revenue by category</h2>
+    </div>
     <div id="category-revenue" class="chart chart-short"></div>
   </section>
 </div>
 
 <section class="card">
-  <h2>Top products</h2>
-  {% if top_products %}
-  <table class="table">
-    <thead><tr><th>Product</th><th class="num">Units sold</th><th class="num">Revenue ({{ business.currency }})</th></tr></thead>
-    <tbody>
-      {% for name, units, revenue in top_products %}
-      <tr>
-        <td>{{ name }}</td>
-        <td class="num">{{ units }}</td>
-        <td class="num">{{ '%.2f' % revenue }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="card-head">
+    <h2>Recent sales</h2>
+    <a href="/sales" class="link-orange no-print">View all →</a>
+  </div>
+  {% if recent_sales %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Sale #</th>
+          <th>Items</th>
+          <th class="num">Total ({{ business.currency }})</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sale in recent_sales %}
+        {% set units = sale.items | sum(attribute='quantity') %}
+        <tr>
+          <td class="muted">{{ sale.created_at.strftime("%d %b %Y, %H:%M") }}</td>
+          <td><a href="/sales/{{ sale.id }}" class="product-title">#{{ sale.id }}</a></td>
+          <td class="report-num-cell">
+            {{ units }} unit{{ 's' if units != 1 else '' }}
+            ({% for item in sale.items[:2] %}{{ item.product.name if item.product else 'Item' }} ×{{ item.quantity }}{% if not loop.last %}, {% endif %}{% endfor %}{% if sale.items | length > 2 %}, +{{ (sale.items | length) - 2 }} more{% endif %})
+          </td>
+          <td class="num report-num-cell">{{ currency_sym }}{{ "{:,.2f}".format(sale.total_amount) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   {% else %}
-  <p class="muted">No sales recorded yet, so there is nothing to rank.</p>
+  <div class="empty-state">
+    <p class="muted">No sales recorded yet, so there is nothing to rank.</p>
+    <a href="/sales/new" class="btn btn-primary btn-sm no-print">+ Record a sale</a>
+  </div>
   {% endif %}
 </section>
 
 <script src="/static/js/plotly.min.js"></script>
 <script>
-  function drawChart(elementId, figureJson) {
-    const figure = JSON.parse(figureJson);
-    Plotly.newPlot(elementId, figure.data, figure.layout, {responsive: true});
-  }
-  drawChart("revenue-trend", {{ revenue_chart | tojson }});
-  drawChart("top-products", {{ top_products_chart | tojson }});
-  drawChart("category-revenue", {{ category_chart | tojson }});
+  (function () {
+    const figures = {
+      "revenue-trend": JSON.parse({{ revenue_chart | tojson }}),
+      "top-products": JSON.parse({{ top_products_chart | tojson }}),
+      "category-revenue": JSON.parse({{ category_chart | tojson }})
+    };
+
+    function themedCopy(id, isDark) {
+      const fig = JSON.parse(JSON.stringify(figures[id]));
+      const mutedColor = isDark ? "#b2c4ba" : "#66706a";
+      const gridColor = isDark ? "rgba(255, 255, 255, 0.08)" : "rgba(41, 37, 36, 0.08)";
+      fig.layout.font = Object.assign({}, fig.layout.font, { color: mutedColor, size: 12 });
+      if (fig.layout.legend) {
+        fig.layout.legend.font = Object.assign({}, fig.layout.legend.font, { color: mutedColor, size: 12 });
+      }
+      if (fig.layout.xaxis) {
+        fig.layout.xaxis.gridcolor = gridColor;
+        fig.layout.xaxis.color = mutedColor;
+        fig.layout.xaxis.tickfont = Object.assign({}, fig.layout.xaxis.tickfont, { color: mutedColor, size: 12 });
+      }
+      if (fig.layout.yaxis) {
+        fig.layout.yaxis.gridcolor = gridColor;
+        fig.layout.yaxis.color = mutedColor;
+        fig.layout.yaxis.tickfont = Object.assign({}, fig.layout.yaxis.tickfont, { color: mutedColor, size: 12 });
+      }
+
+      if (id === "top-products" && fig.data[0] && Array.isArray(fig.data[0].y)) {
+        const len = fig.data[0].y.length;
+        fig.data[0].marker = Object.assign({}, fig.data[0].marker, {
+          color: fig.data[0].y.map((_, i) =>
+            isDark
+              ? (i === len - 1 ? "#34d399" : "#4d7c66")
+              : (i === len - 1 ? "#142e23" : "#82b098")
+          )
+        });
+      }
+      if (id === "category-revenue" && fig.data[0]) {
+        fig.data[0].marker = Object.assign({}, fig.data[0].marker, {
+          colors: isDark
+            ? ["#e06b46", "#34d399", "#fbbf24", "#60a5fa", "#97aea3"]
+            : ["#dc623c", "#142e23", "#15803d", "#d97706", "#6ea388"]
+        });
+      }
+      return fig;
+    }
+
+    function renderAll() {
+      const isDark = document.documentElement.dataset.theme === "dark";
+      Object.keys(figures).forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el || typeof Plotly === "undefined") return;
+        const fig = themedCopy(id, isDark);
+        Plotly.newPlot(el, fig.data, fig.layout, {responsive: true, displayModeBar: false});
+      });
+    }
+
+    renderAll();
+    window.addEventListener("stockwise:theme-change", renderAll);
+  })();
 </script>
 {% endblock %}

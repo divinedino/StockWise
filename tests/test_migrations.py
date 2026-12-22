@@ -16,6 +16,7 @@ EXPECTED_TABLES = {
     "users",
     "businesses",
     "memberships",
+    "business_invitations",
     "categories",
     "products",
     "sales",
@@ -51,6 +52,16 @@ def test_upgrade_creates_full_schema(monkeypatch):
         "quantity_in_stock", "low_stock_threshold",
     ):
         assert column in products_columns
+
+    invitation_columns = {
+        col["name"] for col in inspector.get_columns("business_invitations")
+    }
+    assert "inviter_read_at" in invitation_columns
+    invitation_indexes = inspector.get_indexes("business_invitations")
+    assert any(
+        index["name"] == "uq_business_invitation_pending" and index["unique"]
+        for index in invitation_indexes
+    )
 
 
 def test_downgrade_to_base_reverses_schema(monkeypatch):

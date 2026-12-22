@@ -7,7 +7,7 @@ Rules enforced here, not in routes:
 - the sale row, its items, and all stock deductions commit together or not at all.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import func, select
@@ -107,28 +107,36 @@ def get_sale(db: Session, business_id: int, sale_id: int) -> Sale | None:
     )
 
 
-def sales_today_count(db: Session, business_id: int) -> int:
+def sales_on_date_count(db: Session, business_id: int, target_date) -> int:
     return (
         db.scalar(
             select(func.count())
             .select_from(Sale)
             .where(
                 Sale.business_id == business_id,
-                func.date(Sale.created_at) == func.current_date(),
+                func.date(Sale.created_at) == target_date.isoformat(),
             )
         )
         or 0
     )
 
 
-def revenue_today(db: Session, business_id: int) -> Decimal:
+def revenue_on_date(db: Session, business_id: int, target_date) -> Decimal:
     return (
         db.scalar(
             select(func.coalesce(func.sum(Sale.total_amount), 0))
             .where(
                 Sale.business_id == business_id,
-                func.date(Sale.created_at) == func.current_date(),
+                func.date(Sale.created_at) == target_date.isoformat(),
             )
         )
         or Decimal("0.00")
     )
+
+
+def sales_today_count(db: Session, business_id: int) -> int:
+    return sales_on_date_count(db, business_id, date.today())
+
+
+def revenue_today(db: Session, business_id: int) -> Decimal:
+    return revenue_on_date(db, business_id, date.today())

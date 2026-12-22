@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..models.category import Category
@@ -19,13 +19,37 @@ def list_products(
     business_id: int,
     search: str | None = None,
     category_id: int | None = None,
+    status: str | None = None,
+    sort: str | None = None,
 ) -> list[Product]:
-    stmt = select(Product).where(Product.business_id == business_id)
+    stmt = (
+        select(Product)
+        .outerjoin(Category, Category.id == Product.category_id)
+        .where(Product.business_id == business_id)
+    )
     if search:
-        stmt = stmt.where(Product.name.ilike(f"%{search.strip()}%"))
+        term = f"%{search.strip()}%"
+        stmt = stmt.where(
+            or_(
+                Product.name.ilike(term),
+                Product.sku.ilike(term),
+                Category.name.ilike(term),
+            )
+        )
     if category_id:
         stmt = stmt.where(Product.category_id == category_id)
-    return list(db.scalars(stmt.order_by(Product.name)))
+    if status == "out":
+        stmt = stmt.where(Product.quantity_in_stock == 0)
+    elif status == "low":
+        stmt = stmt.where(
+            Product.quantity_in_stock > 0,
+            Product.quantity_in_stock <= Product.low_stock_threshold,
+        )
+    elif status == "in_stock":
+        stmt = stmt.where(Product.quantity_in_stock > Product.low_stock_threshold)
+
+    order_col = Product.name.desc() if sort == "name_desc" else Product.name.asc()
+    return list(db.scalars(stmt.order_by(order_col)))
 
 
 def get_product(db: Session, business_id: int, product_id: int) -> Product | None:
@@ -58,6 +82,35 @@ def count_low_stock(db: Session, business_id: int) -> int:
     )
 
 
+def count_out_of_stock(db: Session, business_id: int) -> int:
+    """All products with zero units in stock."""
+    return (
+        db.scalar(
+            select(func.count())
+            .select_from(Product)
+            .where(Product.business_id == business_id, Product.quantity_in_stock == 0)
+        )
+        or 0
+    )
+
+
+def restock_deficit(db: Session, business_id: int) -> int:
+    """Total units needed across all products to bring every SKU back to its threshold."""
+    return (
+        db.scalar(
+            select(
+                func.coalesce(
+                    func.sum(Product.low_stock_threshold - Product.quantity_in_stock), 0
+                )
+            ).where(
+                Product.business_id == business_id,
+                Product.quantity_in_stock < Product.low_stock_threshold,
+            )
+        )
+        or 0
+    )
+
+
 def low_stock_products(db: Session, business_id: int, limit: int = 10) -> list[Product]:
     """Products at or below their threshold, worst shortfall first."""
     stmt = (
@@ -65,6 +118,23 @@ def low_stock_products(db: Session, business_id: int, limit: int = 10) -> list[P
         .where(
             Product.business_id == business_id,
             Product.quantity_in_stock <= Product.low_stock_threshold,
+        )
+        .order_by(
+            (Product.quantity_in_stock - Product.low_stock_threshold).asc(),
+            Product.name.asc(),
+        )
+        .limit(limit)
+    )
+    return list(db.scalars(stmt))
+
+
+def restock_candidates(db: Session, business_id: int, limit: int = 10) -> list[Product]:
+    """Products at, below, or approaching (+2 units) their restock threshold."""
+    stmt = (
+        select(Product)
+        .where(
+            Product.business_id == business_id,
+            Product.quantity_in_stock <= Product.low_stock_threshold + 2,
         )
         .order_by(
             (Product.quantity_in_stock - Product.low_stock_threshold).asc(),

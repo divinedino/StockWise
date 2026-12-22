@@ -1,56 +1,215 @@
 {% extends "base.html" %}
 {% block title %}Team{% endblock %}
 {% block content %}
+{% set store_name = business.name if business.name and business.name|lower != 'nil' else 'My Store' %}
+
 <header class="page-head">
   <div>
     <h1>Team</h1>
-    <p class="muted">People who can work in {{ business.name }}. Owners manage the team; staff run daily inventory work.</p>
+    <p class="muted">People who can work in {{ store_name }}. Owners manage the team; staff run daily inventory work.</p>
+  </div>
+  <div class="row gap wrap">
+    <a class="btn btn-ghost btn-sm" href="/movements">
+      <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+      Activity Log
+    </a>
   </div>
 </header>
 
-{% if is_owner %}
-<section class="card form-card">
-  <h2>Add a member</h2>
-  <form method="post" action="/members/add" class="stack">
-    <label>Email of an existing account
-      <input type="email" name="email" required placeholder="they@example.com">
-    </label>
-    <label>Role
-      <select name="role">
-        <option value="staff" selected>Staff</option>
-        <option value="owner">Owner</option>
-      </select>
-    </label>
-    <button type="submit" class="btn btn-primary">Add member</button>
-  </form>
-  <p class="muted">The person signs up once with this email, then you add them here.</p>
-</section>
-{% endif %}
+<section class="grid team-kpis">
+  <div class="kpi-light">
+    <div class="kpi-light-head">
+      <span class="kpi-label">Total Members</span>
+      <span class="kpi-icon kpi-badge-neutral">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      </span>
+    </div>
+    <span class="stat-value">{{ total_members }} Member{{ 's' if total_members != 1 else '' }}</span>
+    <span class="kpi-sub">{{ owner_count }} Owner{{ 's' if owner_count != 1 else '' }} · {{ staff_count }} Staff</span>
+  </div>
 
-<section class="card">
-  <h2>Members</h2>
-  <table class="table">
-    <thead><tr><th>Name</th><th>Email</th><th>Role</th>{% if is_owner %}<th class="cell-actions">Actions</th>{% endif %}</tr></thead>
-    <tbody>
+  <div class="kpi-light">
+    <div class="kpi-light-head">
+      <span class="kpi-label">Owners</span>
+      <span class="kpi-icon kpi-badge-green">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </span>
+    </div>
+    <span class="stat-value">{{ owner_count }}</span>
+    <span class="kpi-sub">Manage team &amp; workspace</span>
+  </div>
+
+  <div class="kpi-light">
+    <div class="kpi-light-head">
+      <span class="kpi-label">Staff</span>
+      <span class="kpi-icon kpi-badge-amber">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      </span>
+    </div>
+    <span class="stat-value">{{ staff_count }}</span>
+    <span class="kpi-sub">Run daily inventory &amp; sales</span>
+  </div>
+</section>
+
+<div class="grid {% if is_owner %}grid-side{% endif %}">
+  {% if is_owner %}
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Invite a member</h2>
+        <p class="muted report-sub">Invite an existing StockWise account to {{ store_name }}</p>
+      </div>
+    </div>
+    <form method="post" action="/members/add" class="stack">
+      {% include "_csrf.html" %}
+      <label>Email address
+        <input type="email" name="email" required placeholder="they@example.com">
+      </label>
+      <label>Role
+        <select name="role">
+          <option value="staff" selected>Staff</option>
+          <option value="owner">Owner</option>
+        </select>
+        <span class="muted" style="font-size: 12.5px;">Staff can record sales, update inventory levels, and view activity.</span>
+      </label>
+      <button type="submit" class="btn btn-primary btn-block">Send invitation</button>
+    </form>
+    <div class="confidence-banner" style="margin-top: 1rem;">
+      <svg class="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+      <span>The recipient can review and respond to this invitation in their Invitations inbox.</span>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="card">
+    <div class="card-head wrap">
+      <div>
+        <h2>Members</h2>
+        <p class="muted report-sub">Manage access and permissions</p>
+      </div>
+      {% if q or role_filter %}
+      <a href="/members" class="link-orange">Clear filters</a>
+      {% endif %}
+    </div>
+
+    <form method="get" action="/members" class="categories-filters">
+      <div class="filter-search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="text" name="q" value="{{ q }}" placeholder="Filter members..." aria-label="Filter members">
+      </div>
+      <select name="role" aria-label="Filter by role" onchange="this.form.submit()">
+        <option value="">All Roles</option>
+        <option value="owner" {% if role_filter == 'owner' %}selected{% endif %}>Owner</option>
+        <option value="staff" {% if role_filter == 'staff' %}selected{% endif %}>Staff</option>
+      </select>
+    </form>
+
+    {% if members %}
+    <div class="table-wrap" id="members-table-view">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Member</th>
+            <th>Email address</th>
+            <th>Role</th>
+            {% if is_owner %}<th class="num">Actions</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for membership, member in members %}
+          <tr>
+            <td>
+              <div class="product-cell">
+                <span class="product-avatar {{ 'cat-tone-2' if membership.role == 'owner' else 'cat-tone-1' }}">{{ member.full_name[:1] | upper }}</span>
+                <div class="product-meta">
+                  <strong class="product-title">{{ member.full_name }}</strong>
+                  {% if member.id == current_user.id %}<span class="product-sku muted">You</span>{% endif %}
+                </div>
+              </div>
+            </td>
+            <td class="muted">{{ member.email }}</td>
+            <td>
+              {% if membership.role == 'owner' %}
+              <span class="badge badge-ok">Owner</span>
+              {% else %}
+              <span class="badge badge-warn">Staff</span>
+              {% endif %}
+            </td>
+            {% if is_owner %}
+            <td>
+              <div class="cell-actions cell-actions-end">
+                <form method="post" action="/members/{{ membership.id }}/remove" class="inline-form"
+                      onsubmit="return confirm('Remove this member?');">
+                  {% include "_csrf.html" %}
+                  <button type="submit" class="btn btn-ghost btn-sm btn-danger">Remove</button>
+                </form>
+              </div>
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="members-mobile-grid" id="members-grid-view">
       {% for membership, member in members %}
-      <tr>
-        <td>{{ member.full_name }}</td>
-        <td class="muted">{{ member.email }}</td>
-        <td>
-          {% if membership.role == 'owner' %}<span class="badge badge-ok">Owner</span>
-          {% else %}<span class="badge badge-warn">Staff</span>{% endif %}
-        </td>
+      <article class="product-card">
+        <div class="product-card-top">
+          <div class="product-cell">
+            <span class="product-avatar {{ 'cat-tone-2' if membership.role == 'owner' else 'cat-tone-1' }}">{{ member.full_name[:1] | upper }}</span>
+            <div class="product-meta">
+              <strong class="product-title">{{ member.full_name }}</strong>
+              <span class="product-sku muted">{{ member.email }}</span>
+            </div>
+          </div>
+          {% if membership.role == 'owner' %}
+          <span class="badge badge-ok">Owner</span>
+          {% else %}
+          <span class="badge badge-warn">Staff</span>
+          {% endif %}
+        </div>
         {% if is_owner %}
-        <td class="cell-actions">
+        <div class="cell-actions">
           <form method="post" action="/members/{{ membership.id }}/remove" class="inline-form"
                 onsubmit="return confirm('Remove this member?');">
+            {% include "_csrf.html" %}
             <button type="submit" class="btn btn-ghost btn-sm btn-danger">Remove</button>
           </form>
-        </td>
+        </div>
         {% endif %}
-      </tr>
+      </article>
       {% endfor %}
-    </tbody>
-  </table>
-</section>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <p class="muted">No members match your current filter.</p>
+    </div>
+    {% endif %}
+
+    {% if is_owner and sent_invitations %}
+    <section class="sent-invitations" aria-labelledby="sent-invitations-title">
+      <div class="card-head">
+        <div>
+          <h3 id="sent-invitations-title">Sent invitations</h3>
+          <p class="muted report-sub">Track invitation status.</p>
+        </div>
+      </div>
+      <div class="sent-invitation-list">
+        {% for invitation, invitee in sent_invitations %}
+        <div class="sent-invitation-row">
+          <div class="sent-invitation-meta">
+            <strong>{{ invitee.full_name }}</strong>
+            <span class="muted">{{ invitee.email }} · {{ invitation.role | capitalize }}</span>
+          </div>
+          <span class="badge {{ 'badge-ok' if invitation.status == 'accepted' else 'badge-warn' if invitation.status == 'pending' else 'badge-neutral' }}">
+            {{ invitation.status | capitalize }}
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+  </section>
+</div>
 {% endblock %}

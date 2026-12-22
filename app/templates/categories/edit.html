@@ -4,6 +4,7 @@
 <section class="auth-card card">
   <h1>Edit category</h1>
   <form method="post" action="/categories/{{ category.id }}/edit" class="stack">
+    {% include "_csrf.html" %}
     <label>Name
       <input type="text" name="name" value="{{ category.name }}" minlength="2" maxlength="100" required autofocus>
     </label>

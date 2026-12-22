@@ -102,18 +102,29 @@ def test_headless_process_serves_app(tmp_path):
 
         assert url, "desktop.py never announced its URL"
 
+        import re
+        token_re = re.compile(r'name="csrf_token" value="([0-9a-f]+)"')
+
         client = httpx.Client(base_url=url, follow_redirects=False, timeout=10)
         assert client.get("/").status_code == 200
+        reg_page = client.get("/register")
+        reg_token = token_re.search(reg_page.text).group(1)
         response = client.post(
             "/register",
             data={
+                "csrf_token": reg_token,
                 "full_name": "Ada Okafor", "email": "ada@example.com",
                 "business_name": "Ada Stores", "password": "correct-horse-1",
                 "password_confirm": "correct-horse-1",
             },
         )
         assert response.status_code == 303 and response.headers["location"] == "/login"
-        login = client.post("/login", data={"email": "ada@example.com", "password": "correct-horse-1"})
+        login_page = client.get("/login")
+        login_token = token_re.search(login_page.text).group(1)
+        login = client.post(
+            "/login",
+            data={"csrf_token": login_token, "email": "ada@example.com", "password": "correct-horse-1"},
+        )
         assert login.status_code == 303 and login.headers["location"] == "/dashboard"
         assert client.get("/dashboard").status_code == 200
 

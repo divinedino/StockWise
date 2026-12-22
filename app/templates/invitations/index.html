@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Notifications</h1>
+    <p class="muted">Review invitations and workspace updates.</p>
+  </div>
+</header>
+
+{% if received_invitations %}
+<section class="notification-section">
+  <h2>Invitations received</h2>
+  <div class="invitation-list">
+    {% for invitation, business, inviter in received_invitations %}
+    <section class="card invitation-card">
+      <div class="invitation-copy">
+        <span class="badge {{ 'badge-warn' if invitation.status == 'pending' else 'badge-ok' if invitation.status == 'accepted' else 'badge-neutral' }}">
+          {{ invitation.status | capitalize }}
+        </span>
+        <h2>{{ business.name }}</h2>
+        {% if invitation.status == 'pending' %}
+        <p class="muted">{{ inviter.full_name }} invited you to join as {{ invitation.role | capitalize }}.</p>
+        <p class="muted invitation-date">Sent {{ invitation.created_at.strftime("%d %b %Y") }}</p>
+        {% else %}
+        <p class="muted">You {{ invitation.status }} this invitation from {{ inviter.full_name }}.</p>
+        <p class="muted invitation-date">Responded {{ invitation.responded_at.strftime("%d %b %Y") }}</p>
+        {% endif %}
+      </div>
+      {% if invitation.status == 'pending' %}
+      <div class="row gap wrap invitation-actions">
+        <form method="post" action="/invitations/{{ invitation.id }}/accept" class="inline-form">
+          {% include "_csrf.html" %}
+          <button type="submit" class="btn btn-primary btn-sm">Accept</button>
+        </form>
+        <form method="post" action="/invitations/{{ invitation.id }}/decline" class="inline-form">
+          {% include "_csrf.html" %}
+          <button type="submit" class="btn btn-ghost btn-sm btn-danger">Decline</button>
+        </form>
+      </div>
+      {% endif %}
+    </section>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if response_notifications %}
+<section class="notification-section">
+  <h2>Invitation responses</h2>
+  <div class="invitation-list">
+    {% for invitation, business, invitee in response_notifications %}
+    <section class="card invitation-card">
+      <div class="invitation-copy">
+        <span class="badge {{ 'badge-ok' if invitation.status == 'accepted' else 'badge-neutral' }}">
+          {{ invitation.status | capitalize }}
+        </span>
+        <h2>{{ business.name }}</h2>
+        <p class="muted">{{ invitee.full_name }} {{ invitation.status }} your invitation to join this workspace.</p>
+        <p class="muted invitation-date">{{ invitation.role | capitalize }} · {{ invitation.responded_at.strftime("%d %b %Y") }}</p>
+      </div>
+    </section>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if not received_invitations and not response_notifications %}
+<section class="card empty-state invitation-empty">
+  <h2>You’re all caught up</h2>
+  <p class="muted">Invitations and workspace updates will appear here.</p>
+</section>
+{% endif %}
+{% endblock %}

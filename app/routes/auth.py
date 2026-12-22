@@ -5,12 +5,19 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from ..database import get_db
+from ..deps import require_csrf
 from ..models.membership import Membership
 from ..schemas.auth import LoginData, RegisterData
-from ..services.auth_service import AuthError, authenticate, register_user
+from ..services.auth_service import (
+    AuthError,
+    authenticate,
+    register_login_failure,
+    register_user,
+    reset_login_failures,
+)
 from ..templating import render
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_csrf)])
 
 
 def _flash(request: Request, message: str) -> None:
@@ -39,8 +46,8 @@ async def register(
     form = {"full_name": full_name, "email": email, "business_name": business_name}
 
     def fail(message: str):
-        _flash(request, message)
-        return render(request, "auth/register.html", form=form)
+        request.session.pop("flash", None)
+        return render(request, "auth/register.html", form=form, form_error=message)
 
     if password != password_confirm:
         return fail("Passwords do not match.")
@@ -73,13 +80,27 @@ async def login(
     try:
         data = LoginData(email=email, password=password)
         user = authenticate(db, data.email, data.password)
+        reset_login_failures(data.email)
     except AuthError as exc:
-        _flash(request, str(exc))
-        return render(request, "auth/login.html", form={"email": email})
+        register_login_failure(email)
+        request.session.pop("flash", None)
+        return render(
+            request,
+            "auth/login.html",
+            form={"email": email},
+            form_error=str(exc),
+        )
     except ValueError as exc:
-        _flash(request, _pydantic_message(exc))
-        return render(request, "auth/login.html", form={"email": email})
+        register_login_failure(email)
+        request.session.pop("flash", None)
+        return render(
+            request,
+            "auth/login.html",
+            form={"email": email},
+            form_error=_pydantic_message(exc),
+        )
 
+    request.session.pop("demo_mode", None)
     request.session["user_id"] = user.id
 
     memberships = (
@@ -87,8 +108,12 @@ async def login(
     )
     if not memberships:
         request.session.clear()
-        _flash(request, "This account has no business access yet.")
-        return render(request, "auth/login.html", form={"email": email})
+        return render(
+            request,
+            "auth/login.html",
+            form={"email": email},
+            form_error="This account has no business access yet.",
+        )
     memberships.sort(key=lambda m: m.id)
     # The newest membership wins: an account invited into a shared business
     # after its own signup opens in that business, not the signup one.
@@ -102,4 +127,4 @@ async def login(
 async def logout(request: Request):
     request.session.clear()
     _flash(request, "You have been signed out.")
-    return RedirectResponse("/login", status_code=303)
+    return RedirectResponse("/", status_code=303)

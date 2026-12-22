@@ -9,14 +9,30 @@ from .database import get_db
 from .models.business import Business
 from .models.membership import Membership
 from .models.user import User
+from .services.membership_service import count_notifications
 
 
 def get_current_user(request: Request, db: Session = Depends(get_db)) -> Optional[User]:
     """Resolve the signed-in user from the browser session, or None."""
     user_id = request.session.get("user_id")
     if user_id is None:
+        request.state.notification_count = 0
         return None
-    return db.get(User, user_id)
+    user = db.get(User, user_id)
+    request.state.notification_count = (
+        count_notifications(db, user.id) if user is not None else 0
+    )
+    return user
+
+
+async def require_csrf(request: Request) -> None:
+    """Reject state-changing requests whose form lacks the session CSRF token."""
+    if request.method == "GET":
+        return
+    form = await request.form()
+    token = form.get("csrf_token")
+    if not token or token != request.session.get("csrf_token"):
+        raise HTTPException(status_code=400, detail="Invalid CSRF token.")
 
 
 def resolve_active_business(

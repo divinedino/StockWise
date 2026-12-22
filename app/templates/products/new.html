@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Add product{% endblock %}
+{% block content %}
+<section class="card form-card">
+  <h1>Add product</h1>
+  <form method="post" action="/products" class="stack">
+    {% include "_csrf.html" %}
+    <label>Name
+      <input type="text" name="name" minlength="2" maxlength="255" required autofocus>
+    </label>
+    <label>SKU <span class="muted">(optional)</span>
+      <input type="text" name="sku" maxlength="50">
+    </label>
+    <label>Description <span class="muted">(optional)</span>
+      <input type="text" name="description" maxlength="500">
+    </label>
+    <label>Category
+      <select name="category_id">
+        <option value="">Uncategorised</option>
+        {% for category in categories %}
+        <option value="{{ category.id }}">{{ category.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Unit price ({{ business.currency }})
+      <input type="number" name="unit_price" step="0.01" min="0.01" required>
+    </label>
+    <label>Quantity in stock
+      <input type="number" name="quantity_in_stock" min="0" value="0" required>
+    </label>
+    <label>Low-stock alert level
+      <input type="number" name="low_stock_threshold" min="0" value="5" required>
+    </label>
+    <div class="row gap">
+      <button type="submit" class="btn btn-primary">Add product</button>
+      <a class="btn btn-ghost" href="/products">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

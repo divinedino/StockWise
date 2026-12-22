@@ -1,34 +1,162 @@
 {% extends "base.html" %}
 {% block title %}Sales{% endblock %}
 {% block content %}
+{% set store_name = business.name if business.name and business.name|lower != 'nil' else 'My Store' %}
+{% set currency_sym = '₦' if business.currency == 'NGN' else business.currency ~ ' ' %}
+
 <header class="page-head">
   <div>
     <h1>Sales</h1>
-    <p class="muted">Every sale recorded for {{ business.name }}.</p>
+    <p class="muted">Every sale recorded for {{ store_name }}.</p>
   </div>
-  <a class="btn btn-primary" href="/sales/new">Record a sale</a>
+  <div class="row gap wrap">
+    <a class="btn btn-primary btn-sm" href="/sales/new">+ Record a sale</a>
+    <a class="btn btn-ghost btn-sm" href="/sales/export?q={{ q | urlencode }}&date_from={{ date_from }}&date_to={{ date_to }}&sort={{ sort }}">Export CSV</a>
+  </div>
 </header>
 
-<section class="card">
+<section class="grid sales-kpis">
+  <div class="kpi-light kpi-top-green">
+    <span class="kpi-label">Total Revenue</span>
+    <span class="stat-value">{{ currency_sym }}{{ "{:,.2f}".format(total_revenue) }}</span>
+    <span class="kpi-sub">
+      <span class="sales-trend-pill sales-trend-{{ revenue_trend.tone }}">{{ revenue_trend.text }}</span>
+    </span>
+  </div>
+
+  <div class="kpi-light kpi-top-neutral">
+    <span class="kpi-label">Total Sales</span>
+    <span class="stat-value">{{ total_sales }}</span>
+    <span class="kpi-sub">{{ total_sales }} transaction{{ 's' if total_sales != 1 else '' }} recorded</span>
+  </div>
+
+  <div class="kpi-light kpi-top-amber">
+    <span class="kpi-label">Units Sold</span>
+    <span class="stat-value">{{ total_units_sold }}</span>
+    <span class="kpi-sub">Avg. {{ avg_units_per_sale }} units / sale</span>
+  </div>
+
+  <div class="kpi-light kpi-top-neutral">
+    <span class="kpi-label">Average Order Value</span>
+    <span class="stat-value">{{ currency_sym }}{{ "{:,.2f}".format(avg_order_value) }}</span>
+    <span class="kpi-sub">Across {{ total_sales }} sale{{ 's' if total_sales != 1 else '' }}</span>
+  </div>
+</section>
+
+<section class="card filter-card">
+  <form method="get" action="/sales" class="activity-filters-top" id="sales-filter-form">
+    <div class="filter-search-wrap">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input type="text" name="q" value="{{ q }}" placeholder="Search sales by ID, product, or date..." aria-label="Search sales">
+    </div>
+    <div class="date-range-group">
+      <input type="date" name="date_from" value="{{ date_from }}" aria-label="From date" onchange="this.form.submit()">
+      <span class="muted">to</span>
+      <input type="date" name="date_to" value="{{ date_to }}" aria-label="To date" onchange="this.form.submit()">
+    </div>
+    <select name="sort" aria-label="Sort sales" onchange="this.form.submit()">
+      <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Newest first</option>
+      <option value="oldest" {% if sort == 'oldest' %}selected{% endif %}>Oldest first</option>
+      <option value="highest" {% if sort == 'highest' %}selected{% endif %}>Highest amount</option>
+      <option value="lowest" {% if sort == 'lowest' %}selected{% endif %}>Lowest amount</option>
+    </select>
+  </form>
+</section>
+
+<section class="card table-card">
+  {% if q or date_from or date_to %}
+  <div class="table-clear-bar">
+    <a href="/sales" class="link-orange">Clear filters</a>
+  </div>
+  {% endif %}
+
   {% if sales %}
-  <table class="table">
-    <thead>
-      <tr><th>Sale</th><th>When</th><th class="num">Items</th><th class="num">Total</th><th class="cell-actions"></th></tr>
-    </thead>
-    <tbody>
-      {% for sale in sales %}
-      <tr>
-        <td>#{{ sale.id }}</td>
-        <td class="muted">{{ sale.created_at.strftime("%d %b %Y, %H:%M") }}</td>
-        <td class="num">{{ sale.items | length }}</td>
-        <td class="num">{{ '%.2f' % sale.total_amount }} {{ business.currency }}</td>
-        <td class="cell-actions"><a class="btn btn-ghost btn-sm" href="/sales/{{ sale.id }}">View</a></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="table-wrap" id="sales-table-view">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Sale ID</th>
+          <th>Date &amp; Time</th>
+          <th>Items Sold</th>
+          <th class="num">Total Amount</th>
+          <th class="num">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sale in sales %}
+        {% set units = sale.items | sum(attribute='quantity') %}
+        <tr>
+          <td class="price-cell">#{{ sale.id }}</td>
+          <td class="muted">{{ sale.created_at.strftime("%d %b %Y, %H:%M") }}</td>
+          <td>
+            <span class="sales-items-summary">
+              <strong>{{ units }} unit{{ 's' if units != 1 else '' }}</strong>
+              <span class="muted">
+                ({% for item in sale.items[:2] %}{{ item.product.name if item.product else 'Item' }} ×{{ item.quantity }}{% if not loop.last %}, {% endif %}{% endfor %}{% if sale.items | length > 2 %}, +{{ (sale.items | length) - 2 }} more{% endif %})
+              </span>
+            </span>
+          </td>
+          <td class="num price-cell">{{ currency_sym }}{{ "{:,.2f}".format(sale.total_amount) }}</td>
+          <td>
+            <div class="cell-actions cell-actions-end">
+              <a class="btn btn-ghost btn-sm" href="/sales/{{ sale.id }}">View</a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="sales-mobile-grid" id="sales-grid-view">
+    {% for sale in sales %}
+    {% set units = sale.items | sum(attribute='quantity') %}
+    <article class="product-card">
+      <div class="product-card-top">
+        <div>
+          <strong class="price-cell">#{{ sale.id }}</strong>
+          <div class="product-sku muted">{{ sale.created_at.strftime("%d %b %Y, %H:%M") }}</div>
+        </div>
+        <strong class="price-cell">{{ currency_sym }}{{ "{:,.2f}".format(sale.total_amount) }}</strong>
+      </div>
+      <div class="muted" style="font-size: .85rem;">
+        {{ units }} unit{{ 's' if units != 1 else '' }}
+        ({% for item in sale.items[:2] %}{{ item.product.name if item.product else 'Item' }} ×{{ item.quantity }}{% if not loop.last %}, {% endif %}{% endfor %}{% if sale.items | length > 2 %}, +{{ (sale.items | length) - 2 }} more{% endif %})
+      </div>
+      <div class="cell-actions">
+        <a class="btn btn-ghost btn-sm" href="/sales/{{ sale.id }}">View</a>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+  <div class="table-foot">
+    <span class="muted">Showing {{ start_idx }}–{{ end_idx }} of {{ total_sales }} sale{{ 's' if total_sales != 1 else '' }}</span>
+    <div class="row gap tight">
+      {% set pag_qs = 'q=' ~ (q | urlencode) ~ '&date_from=' ~ date_from ~ '&date_to=' ~ date_to ~ '&sort=' ~ sort %}
+      {% if page > 1 %}
+      <a class="btn btn-ghost btn-sm" href="/sales?{{ pag_qs }}&page={{ page - 1 }}">Previous</a>
+      {% else %}
+      <span class="btn btn-ghost btn-sm btn-disabled" aria-disabled="true">Previous</span>
+      {% endif %}
+      {% if page < total_pages %}
+      <a class="btn btn-ghost btn-sm" href="/sales?{{ pag_qs }}&page={{ page + 1 }}">Next</a>
+      {% else %}
+      <span class="btn btn-ghost btn-sm btn-disabled" aria-disabled="true">Next</span>
+      {% endif %}
+    </div>
+  </div>
   {% else %}
-  <p class="muted">No sales yet. <a href="/sales/new">Record your first sale</a>.</p>
+  <div class="empty-state">
+    <p class="muted">
+      {% if q or date_from or date_to %}
+      No sales match your current filters.
+      {% else %}
+      No sales yet. Record your first sale to start tracking revenue.
+      {% endif %}
+    </p>
+    <a href="/sales/new" class="btn btn-primary btn-sm">+ Record a sale</a>
+  </div>
   {% endif %}
 </section>
 {% endblock %}

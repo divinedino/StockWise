@@ -27,6 +27,7 @@
 <section class="card form-card">
   <h2>Upload CSV</h2>
   <form method="post" action="/products/import" enctype="multipart/form-data" class="stack">
+    {% include "_csrf.html" %}
     <label>CSV file
       <input type="file" name="file" accept=".csv,text/csv" required>
     </label>

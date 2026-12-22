@@ -87,27 +87,28 @@ def test_project_demand_handles_empty_and_zero_history():
     assert ml.project_demand([0, 0, 0], 7) == (0, "no-history")
 
 
-def test_project_demand_average_path_matches_mean_rate():
-    # 14+ days of history would switch to the regression path, so stay short.
-    series = [2, 0, 2, 0, 2]  # mean 1.2/day
-    projected, method = ml.project_demand(series, 5)
-    assert method == "average"
-    assert projected == 6  # 1.2 * 5
+def test_outlier_capping_and_exponential_smoothing():
+    # Median of non-zero [2, 2, 2, 2, 50] is 2.0 -> cap at 6.0
+    capped = ml.cap_outliers([2, 0, 2, 2, 2, 50])
+    assert capped == [2.0, 0.0, 2.0, 2.0, 2.0, 6.0]
+
+    fc = ml.forecast_series([2, 0, 2, 2, 2, 50], 7)
+    assert fc["method"] == "exponential-smoothing"
+    assert fc["method_label"] == "Smoothed average"
+    assert fc["low"] <= fc["projected"] <= fc["high"]
 
 
-def test_project_demand_trend_path_tracks_growth():
-    growing = list(range(0, 30))  # steady +1/day growth
-    projected, method = ml.project_demand(growing, 7)
-    assert method == "trend"
-    assert projected >= 7 * 25  # last-week levels continue, not the flat mean
-
-
-def test_suggested_reorder_and_daily_rate():
+def test_reorder_quantity_and_confidence_levels():
     assert ml.daily_rate([]) == 0.0
-    assert ml.daily_rate([3, 0, 0, 0]) == 0.75
-    assert ml.suggested_reorder(10, 4) == 0
-    assert ml.suggested_reorder(4, 10) == 6
-    assert ml.suggested_reorder(0, 1) == 1  # never a fractional suggestion
+    assert ml.reorder_quantity(10, 0.0) == 0
+    # avg 2/day * (3 + 7) + 2 safety - 5 stock = 17
+    assert ml.reorder_quantity(5, 2.0, lead_time_days=3, safety_stock=2, horizon_days=7) == 17
+    assert ml.reorder_quantity(50, 2.0, lead_time_days=3, safety_stock=2, horizon_days=7) == 0
+
+    assert ml.confidence_level(10, 10) == "Low"
+    assert ml.confidence_level(20, 4) == "Low"
+    assert ml.confidence_level(20, 5) == "Medium"
+    assert ml.confidence_level(61, 10) == "High"
 
 
 # ---------- service and page ----------
@@ -124,9 +125,9 @@ def test_recommendations_rank_shortfall_and_respect_tenants(client):
     _login(client, REGISTER_A)
 
     low = _seed_product(client, "Fast Mover", "FM-1", "100.00", 10)
-    healthy = _seed_product(client, "Slow Mover", "SM-1", "100.00", 50)
+    healthy = _seed_product(client, "Slow Mover", "SM-1", "100.00", 500)
 
-    _record_sale(client, low, 4, days_ago=1)     # one dense sale day
+    _record_sale(client, low, 4, days_ago=1)
     _record_sale(client, healthy, 1, days_ago=1)
 
     business_id = _business_id("Ada Stores")
@@ -139,12 +140,10 @@ def test_recommendations_rank_shortfall_and_respect_tenants(client):
 
     fast = by_name["Fast Mover"]
     slow = by_name["Slow Mover"]
-    assert fast["stock"] == 6 and fast["reorder"] >= 1  # post-sale stock vs projected demand
-    assert slow["reorder"] == 0                          # ample stock, tiny demand
-    # Sparse history means the average basis, never the regression.
-    assert fast["method"] == "average" and slow["method"] == "average"
-
-    # Rows are ordered worst-cover-first, and cover is a float day count.
+    assert fast["stock"] == 6 and fast["reorder"] >= 1
+    assert slow["reorder"] == 0
+    assert fast["method"] == "exponential-smoothing"
+    assert fast["confidence"] == "Low"
     assert rows.index(fast) < rows.index(slow)
     assert fast["cover_days"] is not None
 
@@ -155,7 +154,7 @@ def test_recommendations_rank_shortfall_and_respect_tenants(client):
     assert other_rows == []
 
 
-def test_forecast_page_renders_insight_rows(client):
+def test_forecast_page_renders_insight_rows_and_settings(client):
     _register(client, REGISTER_A)
     _login(client, REGISTER_A)
     pid = _seed_product(client, "Fast Mover", "FM-1", "100.00", 10)
@@ -164,7 +163,18 @@ def test_forecast_page_renders_insight_rows(client):
     page = client.get("/forecast")
     assert page.status_code == 200
     assert b"Fast Mover" in page.content
-    assert b"Order soon" in page.content          # highlighted shortfall section
+    assert b"All stocked up" in page.content or b"Current Recommendation" in page.content
     assert b"Suggested reorder" in page.content
-    assert b"average" in page.content            # basis column
-    assert b"no-history" in page.content or b"average" in page.content
+    assert b"Smoothed average" in page.content
+
+    settings = client.post(
+        "/forecast/settings",
+        data={"lead_time": "5", "safety_stock": "4", "horizon": "14"},
+        follow_redirects=False,
+    )
+    assert settings.status_code == 303
+    assert settings.headers["location"] == "/forecast?horizon=14"
+
+    export = client.get("/forecast/export?horizon=7")
+    assert export.status_code == 200
+    assert b"Fast Mover" in export.content

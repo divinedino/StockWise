@@ -1,20 +1,282 @@
 {% extends "base.html" %}
-{% block title %}Welcome{% endblock %}
+{% block title %}StockWise | Inventory for small stores{% endblock %}
 {% block content %}
-<section class="hero card">
-  <h1>Run your stock like you mean it.</h1>
-  <p class="lead">
-    {{ app_name }} keeps your products, sales and stock levels in one place, and
-    tells you what to restock before you run out.
-  </p>
-  <div class="row gap">
-    <a class="btn btn-primary" href="/register">Create your business account</a>
-    <a class="btn btn-ghost" href="/login">Sign in</a>
-  </div>
-</section>
-<section class="grid grid-3">
-  <div class="card"><h3>Track inventory</h3><p>Products, categories and live stock quantities.</p></div>
-  <div class="card"><h3>Record sales</h3><p>Sales update stock automatically, safely and atomically.</p></div>
-  <div class="card"><h3>See what sells</h3><p>Reports and charts built for everyday decisions.</p></div>
-</section>
+<div class="landing-page">
+  <a class="landing-skip-link" href="#hero">Skip to content</a>
+
+  <header class="landing-header">
+    <a class="landing-brand" href="/" aria-label="{{ app_name }} home">
+      <img src="/static/favicon.svg?v=2" alt="" aria-hidden="true">
+      <span>{{ app_name }}</span>
+    </a>
+    <nav class="landing-nav" id="landing-nav" aria-label="Main navigation">
+      <a href="#features">Features</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="#under-the-hood">Under the hood</a>
+      <a href="#faq">FAQ</a>
+      <a class="landing-mobile-signin" href="/login">Sign in</a>
+    </nav>
+    <div class="landing-header-actions">
+      {% if current_user %}
+      <a class="btn btn-primary" href="/dashboard">Go to dashboard →</a>
+      {% else %}
+      <a class="btn landing-btn-outline landing-signin" href="/login">Sign in</a>
+      <a class="btn btn-primary" href="/register">Get started</a>
+      {% endif %}
+    </div>
+    <button class="landing-menu-button" type="button" aria-label="Open menu" aria-controls="landing-nav" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 6h16M4 12h16M4 18h16"/>
+      </svg>
+    </button>
+  </header>
+
+  <section class="landing-hero" id="hero" aria-labelledby="landing-title" tabindex="-1">
+    <div class="landing-hero-copy" data-reveal>
+      <span class="landing-badge">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="M3 8v9l9 5 9-5V8M12 13v9"/>
+        </svg>
+        Built for retail stores - Naira-ready
+      </span>
+      <h1 id="landing-title">Know what's in stock and what to order next.</h1>
+      <p>StockWise helps small stores track products, record sales and forecast demand in one clean workspace.</p>
+      <div class="landing-hero-actions">
+        <a class="btn btn-primary" href="/register">Get started</a>
+        <form method="post" action="/demo" class="landing-inline-form">
+          {% include "_csrf.html" %}
+          <button class="btn landing-btn-outline" type="submit">Try the demo</button>
+        </form>
+      </div>
+      <p class="landing-hero-signin">Already have an account? <a href="/login">Sign in</a></p>
+    </div>
+
+    <section class="landing-dashboard-frame" aria-label="StockWise sample dashboard preview" data-reveal>
+      <div class="dashboard-frame-bar">
+        <span class="dashboard-frame-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="dashboard-frame-title">StockWise workspace</span>
+        <span class="dashboard-sample-tag">Sample data</span>
+      </div>
+      <div class="landing-preview-tabs" role="tablist" aria-label="Sample dashboard views">
+        <button type="button" id="preview-tab-inventory" role="tab" aria-selected="true" aria-controls="preview-panel-inventory" tabindex="0" data-landing-tab>Inventory</button>
+        <button type="button" id="preview-tab-sales" role="tab" aria-selected="false" aria-controls="preview-panel-sales" tabindex="-1" data-landing-tab>Sales</button>
+        <button type="button" id="preview-tab-forecast" role="tab" aria-selected="false" aria-controls="preview-panel-forecast" tabindex="-1" data-landing-tab>Forecast</button>
+      </div>
+      <div class="landing-preview-panel" id="preview-panel-inventory" role="tabpanel" aria-labelledby="preview-tab-inventory" tabindex="0">
+        <div class="preview-panel-heading">
+          <div><span class="preview-kicker">Stock overview</span><h2>Inventory</h2></div>
+          <span class="preview-date">Demo store</span>
+        </div>
+        <div class="preview-stock-list">
+          <article class="preview-stock-item">
+            <span class="preview-product-mark" aria-hidden="true">N</span>
+            <span class="preview-item-name"><strong>Notebook (A5)</strong><small>Stationery · NB-001</small></span>
+            <span class="preview-item-quantity"><strong>12</strong><small>units</small></span>
+            <span class="preview-status preview-status-watch">Low stock</span>
+            <span class="preview-item-price">₦1,200.00</span>
+          </article>
+          <article class="preview-stock-item">
+            <span class="preview-product-mark preview-product-mark-coral" aria-hidden="true">O</span>
+            <span class="preview-item-name"><strong>Olive oil (250 ml)</strong><small>Pantry · OIL-001</small></span>
+            <span class="preview-item-quantity"><strong>7</strong><small>units</small></span>
+            <span class="preview-status preview-status-watch">Low stock</span>
+            <span class="preview-item-price">₦4,500.00</span>
+          </article>
+          <article class="preview-stock-item preview-stock-item-compact">
+            <span class="preview-product-mark preview-product-mark-gold" aria-hidden="true">C</span>
+            <span class="preview-item-name"><strong>Coffee beans (250 g)</strong><small>Beverages · COF-005</small></span>
+            <span class="preview-item-quantity"><strong>18</strong><small>units</small></span>
+            <span class="preview-status preview-status-ok">In stock</span>
+            <span class="preview-item-price">₦6,500.00</span>
+          </article>
+        </div>
+        <p class="preview-disclaimer">Illustrative sample records — not a real store or current price list.</p>
+      </div>
+      <div class="landing-preview-panel" id="preview-panel-sales" role="tabpanel" aria-labelledby="preview-tab-sales" tabindex="0" hidden>
+        <div class="preview-panel-heading">
+          <div><span class="preview-kicker">Sample records</span><h2>Sales</h2></div>
+          <span class="preview-date">Demo store</span>
+        </div>
+        <div class="preview-sales-list">
+          <article class="preview-sale-item">
+            <span class="preview-sale-icon" aria-hidden="true">₦</span>
+            <span><strong>Notebook (A5) · 2 units</strong><small>Sample sale · Today</small></span>
+            <b>₦2,400.00</b>
+          </article>
+          <article class="preview-sale-item">
+            <span class="preview-sale-icon preview-sale-icon-coral" aria-hidden="true">₦</span>
+            <span><strong>Olive oil (250 ml) · 2 units</strong><small>Sample sale · Today</small></span>
+            <b>₦9,000.00</b>
+          </article>
+          <article class="preview-sale-item">
+            <span class="preview-sale-icon preview-sale-icon-gold" aria-hidden="true">₦</span>
+            <span><strong>Coffee beans (250 g) · 2 units</strong><small>Sample sale · Today</small></span>
+            <b>₦13,000.00</b>
+          </article>
+        </div>
+        <p class="preview-disclaimer">Illustrative sample records — not a real store or current price list.</p>
+      </div>
+      <div class="landing-preview-panel" id="preview-panel-forecast" role="tabpanel" aria-labelledby="preview-tab-forecast" tabindex="0" hidden>
+        <div class="preview-panel-heading">
+          <div><span class="preview-kicker">Planning example</span><h2>Forecast</h2></div>
+          <span class="preview-date">Next 7 days</span>
+        </div>
+        <div class="preview-forecast-list">
+          <article class="preview-forecast-item">
+            <span><strong>Notebook (A5)</strong><small>Sample demand range</small></span>
+            <span class="preview-forecast-range">1-6 <small>units</small></span>
+            <span class="preview-status preview-status-watch">Medium confidence</span>
+          </article>
+          <article class="preview-forecast-item">
+            <span><strong>Olive oil (250 ml)</strong><small>Sample demand range</small></span>
+            <span class="preview-forecast-range">3-10 <small>units</small></span>
+            <span class="preview-status preview-status-watch">Medium confidence</span>
+          </article>
+          <div class="preview-forecast-note">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>
+            </svg>
+            A planning example, not a live prediction.
+          </div>
+        </div>
+        <p class="preview-disclaimer">Illustrative sample records — not a real store or current price list.</p>
+      </div>
+      <p class="dashboard-preview-caption">A glimpse of the StockWise workspace</p>
+    </section>
+  </section>
+
+  <section class="landing-section landing-features" id="features" aria-labelledby="features-title" tabindex="-1">
+    <div class="landing-section-heading" data-reveal>
+      <span class="landing-eyebrow">The essentials</span>
+      <h2 id="features-title">The details that keep a store moving.</h2>
+    </div>
+    <div class="landing-feature-grid">
+      <article class="landing-feature-card landing-feature-card-wide" data-reveal>
+        <span class="landing-feature-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="M3 8v9l9 5 9-5V8M12 13v9"/></svg>
+        </span>
+        <span class="landing-card-index">01 / INVENTORY</span>
+        <h3>Track stock live</h3>
+        <p>See quantities, low-stock alerts and product details in one inventory list.</p>
+        <span class="landing-card-decoration landing-card-decoration-stock" aria-hidden="true"><i></i><i></i><i></i></span>
+      </article>
+      <article class="landing-feature-card" data-reveal>
+        <span class="landing-feature-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h2l2 11h10l3-8H7"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>
+        </span>
+        <span class="landing-card-index">02 / CHECKOUT</span>
+        <h3>Record sales fast</h3>
+        <p>Record a sale and let the inventory update with it.</p>
+      </article>
+      <article class="landing-feature-card" data-reveal>
+        <span class="landing-feature-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-7"/></svg>
+        </span>
+        <span class="landing-card-index">03 / REPORTS</span>
+        <h3>Reports and insights</h3>
+        <p>Review sales and stock activity to understand what is moving.</p>
+      </article>
+      <article class="landing-feature-card landing-feature-card-wide landing-feature-card-forecast" data-reveal>
+        <span class="landing-feature-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17 9 11l4 4 8-9"/><path d="M15 6h6v6"/></svg>
+        </span>
+        <span class="landing-card-index">04 / PLANNING</span>
+        <h3>Demand forecasting</h3>
+        <p>Use recent sales history to see a smoothed demand estimate and plan a reorder.</p>
+        <span class="landing-card-decoration landing-card-decoration-chart" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      </article>
+    </div>
+  </section>
+
+  <section class="landing-section landing-how" id="how-it-works" aria-labelledby="how-title" tabindex="-1">
+    <div class="landing-section-heading" data-reveal>
+      <span class="landing-eyebrow">A practical rhythm</span>
+      <h2 id="how-title">From first count to next order.</h2>
+    </div>
+    <div class="landing-steps">
+      <article data-reveal><span class="landing-step-number">01</span><h3>Add your products</h3><p>Build an inventory with prices, quantities and low-stock levels.</p></article>
+      <article data-reveal><span class="landing-step-number">02</span><h3>Record your sales</h3><p>Log what sells so your stock and sales history stay connected.</p></article>
+      <article data-reveal><span class="landing-step-number">03</span><h3>Get reorder suggestions</h3><p>Get a suggested quantity based on recent demand, current stock, lead time and safety stock.</p></article>
+    </div>
+  </section>
+
+  <section class="landing-under-hood" id="under-the-hood" aria-labelledby="under-hood-title" tabindex="-1">
+    <div class="landing-under-hood-inner">
+      <div class="landing-under-hood-copy" data-reveal>
+        <span class="landing-eyebrow">Under the hood</span>
+        <h2 id="under-hood-title">A forecast you can inspect.</h2>
+        <p>StockWise estimates demand from recent sales and shows how confident it is in that estimate. It includes days with no sales, caps unusually large daily spikes, and applies simple exponential smoothing across the daily history. A low/high range reflects variability in the capped history.</p>
+        <p>Confidence is Low with fewer than 14 history days or 5 sales, Medium through 60 days, and High after that. Sparse history means less certainty; with no sales history there is no forecast. Treat estimates as planning guidance, not a promise.</p>
+      </div>
+      <div class="landing-tech-card" data-reveal>
+        <span class="landing-tech-label">Built for reliability</span>
+        <ul class="landing-tech-list" aria-label="Product guarantees">
+          <li>Store-isolated data</li>
+          <li>Atomic stock updates</li>
+          <li>Full audit trail</li>
+          <li>CSV import &amp; export</li>
+          <li>Role-based team access</li>
+          <li>No black-box predictions</li>
+          <li>Print-ready reports</li>
+          <li>Light &amp; dark mode</li>
+        </ul>
+        <p>Every forecast stays transparent inside your workspace so its assumptions and limits are always visible.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="landing-section landing-faq" id="faq" aria-labelledby="faq-title" tabindex="-1">
+    <div class="landing-section-heading" data-reveal>
+      <span class="landing-eyebrow">Good to know</span>
+      <h2 id="faq-title">A few straight answers.</h2>
+    </div>
+    <div class="landing-faq-list">
+      <details data-reveal>
+        <summary>Is the dashboard preview live store data?</summary>
+        <p>No. The preview uses clearly labelled sample records. “Try the demo” opens a separate sample workspace; it does not connect to a real store.</p>
+      </details>
+      <details data-reveal>
+        <summary>How does the demand forecast work?</summary>
+        <p>It totals daily sales, including days with no sales, caps a single-day spike at three times the median non-zero day, then applies simple exponential smoothing (alpha = 0.3) to estimate a daily rate. The low/high range reflects variability in the capped history, and confidence depends on the history length and sale count.</p>
+      </details>
+      <details data-reveal>
+        <summary>How much sales history does it need?</summary>
+        <p>The app can show a Low-confidence estimate with limited history. With at least 5 sales, 14-60 history days gives Medium confidence and more than 60 days gives High. Fewer than 5 sales stays Low; without sales history, there is no forecast.</p>
+      </details>
+      <details data-reveal>
+        <summary>Can I use StockWise for my own store?</summary>
+        <p>Yes. Create an account to start a separate workspace for your products, sales, reports and forecasts.</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="landing-cta" aria-labelledby="landing-cta-title" data-reveal>
+    <div>
+      <span class="landing-eyebrow">Make the next order with context</span>
+      <h2 id="landing-cta-title">Know what you have before you restock.</h2>
+      <p>Keep products, sales and demand planning in one place.</p>
+    </div>
+    <div class="landing-cta-actions">
+      <a class="btn landing-cta-primary" href="/register">Get started</a>
+      <form method="post" action="/demo" class="landing-inline-form">
+        {% include "_csrf.html" %}
+        <button class="btn landing-cta-outline" type="submit">Try the demo</button>
+      </form>
+    </div>
+  </section>
+
+  <footer class="landing-footer">
+    <a class="landing-brand" href="/" aria-label="{{ app_name }} home">
+      <img src="/static/favicon.svg?v=2" alt="" aria-hidden="true">
+      <span>{{ app_name }}</span>
+    </a>
+    <span class="landing-copyright">© {{ current_year }} {{ app_name }}</span>
+    <nav class="landing-footer-links" aria-label="Footer navigation">
+      <a href="/login">Sign in</a>
+      <a href="/register">Create account</a>
+      <a href="https://divinedino.github.io" target="_blank" rel="noopener noreferrer">Built by Anedo Divine</a>
+      <a href="https://github.com/divinedino" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+  </footer>
+</div>
 {% endblock %}

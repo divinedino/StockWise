@@ -1,26 +1,69 @@
 {% extends "base.html" %}
 {% block title %}Create your account{% endblock %}
 {% block content %}
-<section class="auth-card card">
-  <h1>Create your business account</h1>
-  <form method="post" action="/register" class="stack">
-    <label>Your name
-      <input type="text" name="full_name" value="{{ form.full_name if form else '' }}" required autofocus>
-    </label>
-    <label>Email
-      <input type="email" name="email" value="{{ form.email if form else '' }}" required>
-    </label>
-    <label>Business name
-      <input type="text" name="business_name" value="{{ form.business_name if form else '' }}" required>
-    </label>
-    <label>Password
-      <input type="password" name="password" minlength="8" required>
-    </label>
-    <label>Confirm password
-      <input type="password" name="password_confirm" minlength="8" required>
-    </label>
-    <button type="submit" class="btn btn-primary btn-block">Create account</button>
-  </form>
-  <p class="muted">Already registered? <a href="/login">Sign in</a>.</p>
+<section class="auth-layout">
+  <div class="auth-form-side">
+    <div class="auth-form-shell auth-register-shell">
+      <a class="auth-back-link" href="/?home=1">← Back to home</a>
+      {% if current_user %}
+      <div class="auth-session-bar">
+        <span>Signed in as <strong>{{ current_user.full_name.split(' ')[0] }}</strong></span>
+        <a href="/dashboard">Go to dashboard →</a>
+      </div>
+      {% endif %}
+      <section class="auth-form-card auth-register-card">
+      <a class="auth-wordmark" href="/">
+        <img src="/static/favicon.svg?v=2" alt="" aria-hidden="true">
+        <span>{{ app_name }}</span>
+      </a>
+      <h1>Create your account</h1>
+      <p class="auth-intro">Set up your StockWise workspace.</p>
+      {% if form_error %}
+      <div class="auth-form-error" role="alert">{{ form_error }}</div>
+      {% endif %}
+      <form method="post" action="/register" class="stack auth-form" novalidate data-loading-form data-inline-validation>
+        {% include "_csrf.html" %}
+        <label>Your name
+          <input id="register-name" type="text" name="full_name" value="{{ form.full_name if form else '' }}" autocomplete="name" aria-describedby="register-name-error" aria-invalid="false" data-required-message="Enter your name" required autofocus>
+          <span class="auth-field-error" id="register-name-error" aria-live="polite" hidden></span>
+        </label>
+        <label>Email
+          <input id="register-email" type="email" name="email" value="{{ form.email if form else '' }}" autocomplete="email" aria-describedby="register-email-error" aria-invalid="false" data-required-message="Enter your email" required>
+          <span class="auth-field-error" id="register-email-error" aria-live="polite" hidden></span>
+        </label>
+        <label>Business name
+          <input id="register-business" type="text" name="business_name" value="{{ form.business_name if form else '' }}" autocomplete="organization" aria-describedby="register-business-error" aria-invalid="false" data-required-message="Enter your business name" required>
+          <span class="auth-field-error" id="register-business-error" aria-live="polite" hidden></span>
+        </label>
+        <label>Password
+          <span class="password-wrap">
+            <input id="register-password" type="password" name="password" minlength="8" autocomplete="new-password" aria-describedby="register-password-error" aria-invalid="false" data-required-message="Enter your password" required>
+            <button type="button" class="password-toggle" aria-label="Show password" title="Show password">
+              <svg class="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 1 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+            </button>
+          </span>
+          <span class="auth-field-error" id="register-password-error" aria-live="polite" hidden></span>
+        </label>
+        <label>Confirm password
+          <span class="password-wrap">
+            <input id="register-password-confirm" type="password" name="password_confirm" minlength="8" autocomplete="new-password" aria-describedby="register-password-confirm-error" aria-invalid="false" data-required-message="Confirm your password" required>
+            <button type="button" class="password-toggle" aria-label="Show password" title="Show password">
+              <svg class="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 1 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+            </button>
+          </span>
+          <span class="auth-field-error" id="register-password-confirm-error" aria-live="polite" hidden></span>
+        </label>
+        <button type="submit" class="btn btn-primary btn-block auth-submit" data-loading-button data-loading-label="Creating account...">
+          <span class="button-label">Create account</span>
+          <span class="button-spinner" aria-hidden="true"></span>
+        </button>
+      </form>
+      <p class="auth-switch">Already have an account? <a href="/login">Sign in</a></p>
+      </section>
+    </div>
+  </div>
+  {% include "auth/_brand_panel.html" %}
 </section>
 {% endblock %}

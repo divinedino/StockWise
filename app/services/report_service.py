@@ -15,8 +15,8 @@ from ..models.product import Product
 from ..models.sale import Sale, SaleItem
 
 _MONEY = Numeric(14, 2)
-_TEXT = "#e7eefc"
-_GRID = "rgba(148, 178, 255, 0.15)"
+_TEXT = "#66706a"
+_GRID = "rgba(41, 37, 36, 0.08)"
 
 
 def daily_revenue(db: Session, business_id: int, days: int = 30) -> list[tuple[str, Decimal, int]]:
@@ -35,12 +35,13 @@ def daily_revenue(db: Session, business_id: int, days: int = 30) -> list[tuple[s
     return [(str(row[0]), Decimal(row[1] or 0), int(row[2] or 0)) for row in rows]
 
 
-def top_products(
-    db: Session, business_id: int, limit: int = 8
-) -> list[tuple[str, int, Decimal]]:
-    """Best sellers by revenue: (product name, units sold, revenue)."""
-    rows = db.execute(
+def top_products_with_ids(
+    db: Session, business_id: int, limit: int = 8, days: int | None = None
+) -> list[tuple[int, str, int, Decimal]]:
+    """Best sellers by revenue including product id: (id, name, units sold, revenue)."""
+    stmt = (
         select(
+            Product.id,
             Product.name,
             cast(func.sum(SaleItem.quantity), _MONEY),
             cast(func.sum(SaleItem.line_total), _MONEY),
@@ -48,16 +49,35 @@ def top_products(
         .join(SaleItem, SaleItem.product_id == Product.id)
         .join(Sale, Sale.id == SaleItem.sale_id)
         .where(Sale.business_id == business_id)
-        .group_by(Product.id, Product.name)
+    )
+    if days is not None:
+        cutoff = (date.today() - timedelta(days=days - 1)).isoformat()
+        stmt = stmt.where(func.date(Sale.created_at) >= cutoff)
+    rows = db.execute(
+        stmt.group_by(Product.id, Product.name)
         .order_by(cast(func.sum(SaleItem.line_total), _MONEY).desc())
         .limit(limit)
     ).all()
-    return [(row[0], int(row[1] or 0), Decimal(row[2] or 0)) for row in rows]
+    return [(int(row[0]), row[1], int(row[2] or 0), Decimal(row[3] or 0)) for row in rows]
 
 
-def revenue_by_category(db: Session, business_id: int) -> list[tuple[str, Decimal]]:
+def top_products(
+    db: Session, business_id: int, limit: int = 8, days: int | None = None
+) -> list[tuple[str, int, Decimal]]:
+    """Best sellers by revenue: (product name, units sold, revenue)."""
+    return [
+        (name, units, revenue)
+        for _, name, units, revenue in top_products_with_ids(
+            db, business_id, limit=limit, days=days
+        )
+    ]
+
+
+def revenue_by_category(
+    db: Session, business_id: int, days: int | None = None
+) -> list[tuple[str, Decimal]]:
     """Revenue grouped by product category, blanks labelled 'Uncategorised'."""
-    rows = db.execute(
+    stmt = (
         select(
             func.coalesce(Category.name, "Uncategorised"),
             cast(func.sum(SaleItem.line_total), _MONEY),
@@ -67,66 +87,238 @@ def revenue_by_category(db: Session, business_id: int) -> list[tuple[str, Decima
         .join(Product, Product.id == SaleItem.product_id)
         .join(Category, Category.id == Product.category_id, isouter=True)
         .where(Sale.business_id == business_id)
-        .group_by(func.coalesce(Category.name, "Uncategorised"))
+    )
+    if days is not None:
+        cutoff = (date.today() - timedelta(days=days - 1)).isoformat()
+        stmt = stmt.where(func.date(Sale.created_at) >= cutoff)
+    rows = db.execute(
+        stmt.group_by(func.coalesce(Category.name, "Uncategorised"))
         .order_by(cast(func.sum(SaleItem.line_total), _MONEY).desc())
     ).all()
     return [(row[0], Decimal(row[1] or 0)) for row in rows]
+
+
+def _period_delta(current: float, previous: float) -> dict[str, str]:
+    """Compare current period metric against previous period."""
+    if previous <= 0:
+        return {"text": "", "tone": "flat"}
+    pct = round(((current - previous) / previous) * 100)
+    if pct > 0:
+        return {"text": f"↑ +{pct}% vs previous period", "tone": "up"}
+    if pct < 0:
+        return {"text": f"↓ {pct}% vs previous period", "tone": "down"}
+    return {"text": "0% vs previous period", "tone": "flat"}
+
+
+def period_summary(db: Session, business_id: int, days: int = 30) -> dict:
+    """KPI summary and period-over-period comparisons for all 4 cards."""
+    today = date.today()
+    cur_start = (today - timedelta(days=days - 1)).isoformat()
+    prev_start = (today - timedelta(days=(days * 2) - 1)).isoformat()
+    prev_end = (today - timedelta(days=days)).isoformat()
+
+    cur_row = db.execute(
+        select(
+            func.count(Sale.id),
+            cast(func.coalesce(func.sum(Sale.total_amount), 0), _MONEY),
+        ).where(Sale.business_id == business_id, func.date(Sale.created_at) >= cur_start)
+    ).one()
+    sale_count = int(cur_row[0] or 0)
+    total_revenue = Decimal(cur_row[1] or 0)
+
+    units_sold = int(
+        db.scalar(
+            select(func.coalesce(func.sum(SaleItem.quantity), 0))
+            .join(Sale, Sale.id == SaleItem.sale_id)
+            .where(Sale.business_id == business_id, func.date(Sale.created_at) >= cur_start)
+        )
+        or 0
+    )
+
+    prev_row = db.execute(
+        select(
+            func.count(Sale.id),
+            cast(func.coalesce(func.sum(Sale.total_amount), 0), _MONEY),
+        ).where(
+            Sale.business_id == business_id,
+            func.date(Sale.created_at) >= prev_start,
+            func.date(Sale.created_at) <= prev_end,
+        )
+    ).one()
+    prev_sale_count = int(prev_row[0] or 0)
+    prev_revenue = Decimal(prev_row[1] or 0)
+    prev_units_sold = int(
+        db.scalar(
+            select(func.coalesce(func.sum(SaleItem.quantity), 0))
+            .join(Sale, Sale.id == SaleItem.sale_id)
+            .where(
+                Sale.business_id == business_id,
+                func.date(Sale.created_at) >= prev_start,
+                func.date(Sale.created_at) <= prev_end,
+            )
+        )
+        or 0
+    )
+
+    avg_order_value = (total_revenue / sale_count) if sale_count > 0 else Decimal("0.00")
+    prev_aov = (float(prev_revenue) / prev_sale_count) if prev_sale_count > 0 else 0.0
+
+    return {
+        "total_revenue": total_revenue,
+        "sale_count": sale_count,
+        "units_sold": units_sold,
+        "avg_order_value": avg_order_value,
+        "revenue_trend": _period_delta(float(total_revenue), float(prev_revenue)),
+        "sales_trend": _period_delta(float(sale_count), float(prev_sale_count)),
+        "units_trend": _period_delta(float(units_sold), float(prev_units_sold)),
+        "aov_trend": _period_delta(float(avg_order_value), prev_aov),
+    }
 
 
 def _style(figure) -> None:
     figure.update_layout(
         paper_bgcolor="rgba(0, 0, 0, 0)",
         plot_bgcolor="rgba(0, 0, 0, 0)",
-        font={"color": _TEXT},
+        font={"color": _TEXT, "size": 12},
         margin={"l": 48, "r": 16, "t": 24, "b": 40},
         showlegend=False,
     )
-    figure.update_xaxes(gridcolor=_GRID, color=_TEXT)
-    figure.update_yaxes(gridcolor=_GRID, color=_TEXT)
+    figure.update_xaxes(gridcolor=_GRID, color=_TEXT, tickfont={"color": _TEXT, "size": 12})
+    figure.update_yaxes(gridcolor=_GRID, color=_TEXT, tickfont={"color": _TEXT, "size": 12})
 
 
-def revenue_trend_chart(db: Session, business_id: int, days: int = 30) -> str:
-    """A Plotly figure (JSON) with zero-filled daily revenue over `days`."""
-    import json
+def has_sales_in_period(db: Session, business_id: int, days: int = 30) -> bool:
+    """True when at least one sale exists in the selected `days` window."""
+    cutoff = (date.today() - timedelta(days=days - 1)).isoformat()
+    count = (
+        db.scalar(
+            select(func.count())
+            .select_from(Sale)
+            .where(Sale.business_id == business_id, func.date(Sale.created_at) >= cutoff)
+        )
+        or 0
+    )
+    return count > 0
 
+
+def revenue_trend_chart(
+    db: Session, business_id: int, days: int = 30, currency_symbol: str = ""
+) -> str:
+    """A Plotly figure (JSON) with daily revenue, sale-count tooltips, and clean scaling."""
     import plotly.graph_objects as go
 
-    sums = {day: float(revenue) for day, revenue, _ in daily_revenue(db, business_id, days)}
+    daily_rows = daily_revenue(db, business_id, days)
+    sums = {day: float(revenue) for day, revenue, _ in daily_rows}
+    counts_by_day = {day: count for day, _, count in daily_rows}
+
     today = date.today()
     x = [(today - timedelta(days=offset)).isoformat() for offset in range(days - 1, -1, -1)]
-    y = [sums.get(day, 0) for day in x]
+    y = [sums.get(day, 0.0) for day in x]
+    counts = [counts_by_day.get(day, 0) for day in x]
+    marker_sizes = [9 if value > 0 else 0 for value in y]
 
-    figure = go.Figure(go.Scatter(x=x, y=y, mode="lines+markers", fill="tozeroy", line={"color": "#3f8cff"}))
-    figure.update_layout(title=f"Revenue, last {days} days")
-    _style(figure)
-    return figure.to_json()
+    max_y = max(y) if y else 0.0
+    y_upper = max_y * 1.18 if max_y > 0 else 100.0
 
-
-def top_products_chart(db: Session, business_id: int, limit: int = 8) -> str:
-    import plotly.graph_objects as go
-
-    rows = top_products(db, business_id, limit)
     figure = go.Figure(
-        go.Bar(x=[r[0] for r in rows], y=[float(r[2]) for r in rows], marker_color="#3f8cff")
+        go.Scatter(
+            x=x,
+            y=y,
+            customdata=counts,
+            mode="lines+markers",
+            fill="tozeroy",
+            fillcolor="rgba(220, 98, 60, 0.14)",
+            line={"color": "#dc623c", "width": 2.5, "shape": "linear"},
+            marker={
+                "color": "#dc623c",
+                "size": marker_sizes,
+                "line": {"color": "#ffffff", "width": 2},
+            },
+            hovertemplate=(
+                f"<b>%{{x|%b %d, %Y}}</b><br>"
+                f"Revenue: {currency_symbol}%{{y:,.2f}}<br>"
+                f"Sales: %{{customdata}}<extra></extra>"
+            ),
+        )
     )
-    figure.update_layout(title="Top products by revenue")
+    figure.update_layout(
+        title="",
+        hovermode="closest",
+        hoverlabel={
+            "bgcolor": "#142e23",
+            "bordercolor": "#dc623c",
+            "font": {"color": "#ffffff", "size": 12},
+        },
+    )
     _style(figure)
+    figure.update_xaxes(
+        tickformat="%b %Y" if days >= 365 else "%b %d",
+        nticks=7,
+        showspikes=True,
+        spikecolor="rgba(220, 98, 60, 0.35)",
+        spikethickness=1,
+    )
+    figure.update_yaxes(
+        rangemode="tozero",
+        range=[0, y_upper],
+        tickprefix=currency_symbol,
+        separatethousands=True,
+    )
     return figure.to_json()
 
 
-def category_revenue_chart(db: Session, business_id: int) -> str:
+def top_products_chart(
+    db: Session, business_id: int, limit: int = 8, days: int | None = None, currency_symbol: str = ""
+) -> str:
     import plotly.graph_objects as go
 
-    rows = revenue_by_category(db, business_id)
+    rows = list(reversed(top_products(db, business_id, limit, days=days)))
+    colors = ["#142e23" if i == len(rows) - 1 else "#82b098" for i in range(len(rows))]
+    figure = go.Figure(
+        go.Bar(
+            x=[float(r[2]) for r in rows],
+            y=[r[0] for r in rows],
+            orientation="h",
+            marker_color=colors,
+            hovertemplate=f"<b>%{{y}}</b><br>Revenue: {currency_symbol}%{{x:,.2f}}<extra></extra>",
+        )
+    )
+    figure.update_layout(
+        title="",
+        hoverlabel={"bgcolor": "#142e23", "font": {"color": "#ffffff", "size": 12}},
+    )
+    _style(figure)
+    figure.update_layout(margin={"l": 100, "r": 20, "t": 12, "b": 32})
+    figure.update_xaxes(tickprefix=currency_symbol, separatethousands=True)
+    return figure.to_json()
+
+
+def category_revenue_chart(
+    db: Session, business_id: int, days: int | None = None, currency_symbol: str = ""
+) -> str:
+    import plotly.graph_objects as go
+
+    rows = revenue_by_category(db, business_id, days=days)
     figure = go.Figure(
         go.Pie(
             labels=[r[0] for r in rows],
             values=[float(r[1]) for r in rows],
-            hole=0.45,
-            marker={"colors": ["#3f8cff", "#6fe0a4", "#ffd166", "#ff6b6b", "#9fb0cd"]},
-            textinfo="label+percent",
+            hole=0.6,
+            marker={"colors": ["#dc623c", "#142e23", "#15803d", "#d97706", "#6ea388"]},
+            textinfo="percent",
+            hovertemplate=f"<b>%{{label}}</b><br>{currency_symbol}%{{value:,.2f}} (%{{percent}})<extra></extra>",
         )
     )
-    figure.update_layout(title="Revenue by category")
-    _style(figure)
+    figure.update_layout(
+        title="",
+        showlegend=True,
+        legend={"orientation": "v", "yanchor": "middle", "y": 0.5, "font": {"color": _TEXT, "size": 12}},
+        hoverlabel={"bgcolor": "#142e23", "font": {"color": "#ffffff", "size": 12}},
+    )
+    figure.update_layout(
+        paper_bgcolor="rgba(0, 0, 0, 0)",
+        plot_bgcolor="rgba(0, 0, 0, 0)",
+        font={"color": _TEXT, "size": 12},
+        margin={"l": 12, "r": 12, "t": 12, "b": 12},
+    )
     return figure.to_json()
