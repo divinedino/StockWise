@@ -2196,13 +2196,12 @@ html:has(.page-home) { scroll-behavior: smooth; }
   padding: 1.45rem;
   border: 1px solid #e4e0d5;
   border-radius: 16px;
-  background: rgba(255, 255, 255, .76);
+  background: #fff;
   box-shadow: 0 4px 18px rgba(28, 45, 34, .035);
   transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
 }
 .landing-feature-card:hover { transform: translateY(-4px); border-color: #cecbbd; box-shadow: 0 14px 34px rgba(28, 45, 34, .09); }
 .landing-feature-card-wide { grid-column: span 2; }
-.landing-feature-card-forecast { background: #f3f1e8; }
 .landing-feature-icon { width: 40px; height: 40px; margin-bottom: 1.15rem; border-radius: 12px; background: #fcefe8; color: #aa4a2d; }
 .landing-feature-icon svg { width: 20px; height: 20px; }
 .landing-card-index { position: absolute; top: 1.55rem; right: 1.4rem; color: #5f6d63; font-size: .68rem; font-weight: 700; letter-spacing: .1em; }
