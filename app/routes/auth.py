@@ -126,5 +126,4 @@ async def login(
 @router.post("/logout")
 async def logout(request: Request):
     request.session.clear()
-    _flash(request, "You have been signed out.")
     return RedirectResponse("/", status_code=303)
