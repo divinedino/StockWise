@@ -4,7 +4,7 @@ Queries live here so every aggregation filters on business_id exactly like the
 CRUD services do; the page routes only hand the results to templates.
 """
 
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from sqlalchemy import Numeric, cast, func, select
@@ -21,14 +21,14 @@ _GRID = "rgba(41, 37, 36, 0.08)"
 
 def daily_revenue(db: Session, business_id: int, days: int = 30) -> list[tuple[str, Decimal, int]]:
     """One row per day that had sales: (iso date, revenue, sale count)."""
-    cutoff = (date.today() - timedelta(days=days - 1)).isoformat()
+    cutoff = datetime.combine(date.today() - timedelta(days=days - 1), time.min)
     rows = db.execute(
         select(
             func.date(Sale.created_at).label("day"),
             cast(func.sum(Sale.total_amount), _MONEY),
             func.count(Sale.id),
         )
-        .where(Sale.business_id == business_id, func.date(Sale.created_at) >= cutoff)
+        .where(Sale.business_id == business_id, Sale.created_at >= cutoff)
         .group_by("day")
         .order_by("day")
     ).all()
@@ -51,8 +51,8 @@ def top_products_with_ids(
         .where(Sale.business_id == business_id)
     )
     if days is not None:
-        cutoff = (date.today() - timedelta(days=days - 1)).isoformat()
-        stmt = stmt.where(func.date(Sale.created_at) >= cutoff)
+        cutoff = datetime.combine(date.today() - timedelta(days=days - 1), time.min)
+        stmt = stmt.where(Sale.created_at >= cutoff)
     rows = db.execute(
         stmt.group_by(Product.id, Product.name)
         .order_by(cast(func.sum(SaleItem.line_total), _MONEY).desc())
@@ -89,8 +89,8 @@ def revenue_by_category(
         .where(Sale.business_id == business_id)
     )
     if days is not None:
-        cutoff = (date.today() - timedelta(days=days - 1)).isoformat()
-        stmt = stmt.where(func.date(Sale.created_at) >= cutoff)
+        cutoff = datetime.combine(date.today() - timedelta(days=days - 1), time.min)
+        stmt = stmt.where(Sale.created_at >= cutoff)
     rows = db.execute(
         stmt.group_by(func.coalesce(Category.name, "Uncategorised"))
         .order_by(cast(func.sum(SaleItem.line_total), _MONEY).desc())
@@ -113,15 +113,15 @@ def _period_delta(current: float, previous: float) -> dict[str, str]:
 def period_summary(db: Session, business_id: int, days: int = 30) -> dict:
     """KPI summary and period-over-period comparisons for all 4 cards."""
     today = date.today()
-    cur_start = (today - timedelta(days=days - 1)).isoformat()
-    prev_start = (today - timedelta(days=(days * 2) - 1)).isoformat()
-    prev_end = (today - timedelta(days=days)).isoformat()
+    cur_start = datetime.combine(today - timedelta(days=days - 1), time.min)
+    prev_start = datetime.combine(today - timedelta(days=(days * 2) - 1), time.min)
+    prev_end_excl = datetime.combine(today - timedelta(days=days - 1), time.min)
 
     cur_row = db.execute(
         select(
             func.count(Sale.id),
             cast(func.coalesce(func.sum(Sale.total_amount), 0), _MONEY),
-        ).where(Sale.business_id == business_id, func.date(Sale.created_at) >= cur_start)
+        ).where(Sale.business_id == business_id, Sale.created_at >= cur_start)
     ).one()
     sale_count = int(cur_row[0] or 0)
     total_revenue = Decimal(cur_row[1] or 0)
@@ -130,7 +130,7 @@ def period_summary(db: Session, business_id: int, days: int = 30) -> dict:
         db.scalar(
             select(func.coalesce(func.sum(SaleItem.quantity), 0))
             .join(Sale, Sale.id == SaleItem.sale_id)
-            .where(Sale.business_id == business_id, func.date(Sale.created_at) >= cur_start)
+            .where(Sale.business_id == business_id, Sale.created_at >= cur_start)
         )
         or 0
     )
@@ -141,8 +141,8 @@ def period_summary(db: Session, business_id: int, days: int = 30) -> dict:
             cast(func.coalesce(func.sum(Sale.total_amount), 0), _MONEY),
         ).where(
             Sale.business_id == business_id,
-            func.date(Sale.created_at) >= prev_start,
-            func.date(Sale.created_at) <= prev_end,
+            Sale.created_at >= prev_start,
+            Sale.created_at < prev_end_excl,
         )
     ).one()
     prev_sale_count = int(prev_row[0] or 0)
@@ -153,8 +153,8 @@ def period_summary(db: Session, business_id: int, days: int = 30) -> dict:
             .join(Sale, Sale.id == SaleItem.sale_id)
             .where(
                 Sale.business_id == business_id,
-                func.date(Sale.created_at) >= prev_start,
-                func.date(Sale.created_at) <= prev_end,
+                Sale.created_at >= prev_start,
+                Sale.created_at < prev_end_excl,
             )
         )
         or 0
@@ -189,12 +189,12 @@ def _style(figure) -> None:
 
 def has_sales_in_period(db: Session, business_id: int, days: int = 30) -> bool:
     """True when at least one sale exists in the selected `days` window."""
-    cutoff = (date.today() - timedelta(days=days - 1)).isoformat()
+    cutoff = datetime.combine(date.today() - timedelta(days=days - 1), time.min)
     count = (
         db.scalar(
             select(func.count())
             .select_from(Sale)
-            .where(Sale.business_id == business_id, func.date(Sale.created_at) >= cutoff)
+            .where(Sale.business_id == business_id, Sale.created_at >= cutoff)
         )
         or 0
     )
