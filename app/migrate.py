@@ -22,7 +22,11 @@ def _config() -> Config:
     versions_dir.mkdir(parents=True, exist_ok=True)
     cfg.set_main_option("version_locations", str(versions_dir))
 
-    url = os.getenv("STOCKWISE_DATABASE_URL", "sqlite:///./stockwise.db")
+    from .config import _normalize_database_url
+
+    url = _normalize_database_url(
+        os.getenv("STOCKWISE_DATABASE_URL", "sqlite:///./stockwise.db")
+    )
     # configparser interprets % as interpolation; escape it for storage.
     cfg.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
     return cfg

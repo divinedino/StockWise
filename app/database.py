@@ -21,7 +21,12 @@ if settings.database_url.startswith("sqlite"):
     # SQLite connections live in the requesting thread under FastAPI.
     _connect_args["check_same_thread"] = False
 
-engine = create_engine(settings.database_url, connect_args=_connect_args, future=True)
+engine = create_engine(
+    settings.database_url,
+    connect_args=_connect_args,
+    pool_pre_ping=True,
+    future=True,
+)
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
 
