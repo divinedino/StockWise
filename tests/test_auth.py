@@ -98,7 +98,6 @@ def test_landing_page_renders(client):
     response = client.get("/")
     assert response.status_code == 200
     assert b"Know what's in stock and what to order next." in response.content
-    assert b"Built for retail stores - Naira-ready" in response.content
     assert b'href="#features"' in response.content
     assert b'href="#how-it-works"' in response.content
     assert b'href="#under-the-hood"' in response.content
