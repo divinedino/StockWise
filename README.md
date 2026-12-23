@@ -1,7 +1,25 @@
 # StockWise
 
-Intelligent inventory management platform for small and medium businesses.
-Phase 1 (Foundation): project scaffolding, database core, and authentication.
+**Inventory, sales, and demand forecasting for growing businesses.**
+
+StockWise helps businesses organize products, track sales and stock activity,
+and plan replenishment using forecasts based on sales history.
+
+## Screenshots
+
+These screens show the sample demo workspace.
+
+### Dashboard
+
+![StockWise dashboard showing sales, inventory, and catalog health](docs/screenshots/dashboard.png)
+
+### Stock activity
+
+![StockWise stock activity with movement filters and recent changes](docs/screenshots/stock-activity.png)
+
+### Demand forecast
+
+![StockWise demand forecast with reorder recommendations and demand trends](docs/screenshots/demand-forecast.png)
 
 ## Stack
 
@@ -29,7 +47,7 @@ app/
   routes/          FastAPI routers (auth, categories, products, sales, movements, reports, forecast, members, pages)
   templates/       Jinja2 HTML templates
   static/          CSS / JS assets
-app/  (application package; app.migrate is the Alembic CLI wrapper)
+  migrate.py       Alembic CLI wrapper
 migrations/       Alembic environment and versioned schema revisions
 tests/            Pytest suite
 run.py            Development entry point
