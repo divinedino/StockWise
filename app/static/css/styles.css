@@ -2154,15 +2154,21 @@ html:has(.page-home) { scroll-behavior: smooth; }
 .preview-sale-icon-coral { background: #fbebe4; color: #a9472b; }
 .preview-product-mark-gold,
 .preview-sale-icon-gold { background: #f6f0dd; color: #79622b; }
-.preview-item-name,
-.preview-item-quantity { display: grid; gap: .18rem; }
+.preview-item-name { display: grid; gap: .18rem; }
 .preview-item-name strong,
 .preview-item-quantity strong { color: #24372c; font-size: .75rem; }
 .preview-item-name small,
 .preview-item-quantity small,
 .preview-sale-item small,
 .preview-forecast-item small { color: #657268; font-size: .72rem; }
-.preview-item-quantity { justify-items: end; text-align: right; }
+.preview-item-quantity {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: .25rem;
+  white-space: nowrap;
+  text-align: right;
+}
 .preview-status { width: fit-content; padding: .25rem .45rem; border-radius: 999px; font-size: .68rem; font-weight: 700; white-space: nowrap; }
 .preview-status-watch { background: #fff1df; color: #85551c; }
 .preview-status-ok { background: #eaf3e9; color: #37643f; }
