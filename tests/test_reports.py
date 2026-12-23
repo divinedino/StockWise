@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
+from sqlalchemy.dialects import postgresql
 
 from app.database import SessionLocal
 from app.models import Business, Product, Sale
@@ -101,6 +102,25 @@ def test_daily_revenue_and_top_products_numbers(client):
     revenue_chart = report_service.revenue_trend_chart(db, business_id)
     assert '"x"' in revenue_chart and '"y"' in revenue_chart
     db.close()
+
+
+def test_revenue_by_category_uses_postgres_safe_grouping():
+    class Result:
+        def all(self):
+            return [(None, Decimal("12.50"))]
+
+    class CaptureSession:
+        def execute(self, statement):
+            self.statement = statement
+            return Result()
+
+    db = CaptureSession()
+    categories = report_service.revenue_by_category(db, business_id=1)
+    sql = str(db.statement.compile(dialect=postgresql.dialect()))
+
+    assert categories == [("Uncategorised", Decimal("12.50"))]
+    assert "GROUP BY categories.name" in sql
+    assert "coalesce(categories.name" not in sql.lower()
 
 
 def test_charts_embed_serialized_figures(client):

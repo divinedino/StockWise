@@ -79,7 +79,7 @@ def revenue_by_category(
     """Revenue grouped by product category, blanks labelled 'Uncategorised'."""
     stmt = (
         select(
-            func.coalesce(Category.name, "Uncategorised"),
+            Category.name,
             cast(func.sum(SaleItem.line_total), _MONEY),
         )
         .select_from(SaleItem)
@@ -92,10 +92,13 @@ def revenue_by_category(
         cutoff = datetime.combine(date.today() - timedelta(days=days - 1), time.min)
         stmt = stmt.where(Sale.created_at >= cutoff)
     rows = db.execute(
-        stmt.group_by(func.coalesce(Category.name, "Uncategorised"))
+        stmt.group_by(Category.name)
         .order_by(cast(func.sum(SaleItem.line_total), _MONEY).desc())
     ).all()
-    return [(row[0], Decimal(row[1] or 0)) for row in rows]
+    return [
+        (row[0] if row[0] is not None else "Uncategorised", Decimal(row[1] or 0))
+        for row in rows
+    ]
 
 
 def _period_delta(current: float, previous: float) -> dict[str, str]:
