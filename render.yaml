@@ -1,9 +1,3 @@
-databases:
-  - name: stockwise-db
-    plan: free
-    databaseName: stockwise
-    user: stockwise
-
 services:
   - type: web
     name: stockwise
@@ -15,8 +9,6 @@ services:
       - key: PYTHON_VERSION
         value: 3.12.8
       - key: STOCKWISE_DATABASE_URL
-        fromDatabase:
-          name: stockwise-db
-          property: connectionString
+        sync: false
       - key: STOCKWISE_SECRET_KEY
         generateValue: true
